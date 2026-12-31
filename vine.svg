@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+ <defs>
+  <linearGradient id="leaf" x2="1" y2="1"><stop stop-color="#98601c"/><stop offset=".5" stop-color="#ffdf74"/><stop offset="1" stop-color="#b46d15"/></linearGradient>
+  <g id="sprig" stroke="#70421a" stroke-width="1">
+   <path fill="none" stroke-width="2" d="M12 12Q34 37 51 21C66 6 76 27 65 30C58 32 56 22 63 23M33 25Q51 34 58 43M69 19Q83 16 94 8"/>
+   <path fill="#21447a" d="M29 22Q27 7 49 10Q42 11 40 16Q36 23 29 22M39 27Q31 41 46 48Q40 41 45 37Q48 32 39 27"/>
+   <path fill="url(#leaf)" d="M46 24Q52 5 67 9Q56 12 56 18ZM49 32Q65 32 63 47Q60 40 54 40ZM72 18Q74 5 93 7Q80 9 79 15Z"/>
+   <path fill="#ac3021" d="M73 20Q87 13 92 23Q82 20 81 26Z"/>
+   <circle fill="url(#leaf)" cx="27" cy="34" r="3"/><circle fill="#962419" cx="32" cy="13" r="2"/>
+  </g>
+ </defs>
+ <use href="#sprig"/><use href="#sprig" transform="matrix(0 1 1 0 0 0)"/>
+ <path fill="#193761" stroke="#b5852c" stroke-width="2" d="M2 2H24L19 9L24 16L16 24L9 19L2 24Z"/>
+ <path fill="#b73421" stroke="#ffdc76" stroke-width="2" d="M13 3L17 9L23 13L17 17L13 23L9 17L3 13L9 9Z"/>
+ <circle cx="13" cy="13" r="3" fill="#ffe792"/>
+</svg>

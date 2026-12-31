@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>Prester John · Pilgrim’s Path</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#02040b;color:#fff2ce;display:grid;place-items:center;height:100dvh;font:18px Georgia,serif}
+main{position:relative;width:min(100vw,177.7778dvh);aspect-ratio:16/9;container-type:inline-size;overflow:hidden}
+canvas{width:100%;display:block;image-rendering:pixelated;touch-action:none}
+section{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#030815dc;text-align:center;font-size:1.55cqw}
+section:empty{display:none}
+section.cover{align-items:start;text-align:left;padding-left:6%;background:linear-gradient(90deg,#020613 3%,#020613ed 30%,transparent 73%),url(concept.png) 6% 50%/140% auto}
+h1{font-weight:normal;font-size:5.7cqw;line-height:1;margin:1.6cqw 0;text-shadow:0 3px 14px black}
+small{color:#efc16f;font:bold 1.12cqw Georgia;letter-spacing:.32em;text-transform:uppercase}
+p{line-height:1.6;margin:1cqw 0 2cqw;color:#d3ddf1}
+button{cursor:pointer;background:#831e26;border:1px solid #f8cc72;color:#fff3cd;font: bold 1.5cqw Georgia;padding:1.15cqw 2.4cqw;box-shadow:inset 0 0 0 3px #411823}
+button:hover,button:focus-visible{background:#b2362b;outline:2px solid gold}
+footer{font:1.08cqw system-ui;color:#bbc8dd;margin-top:2cqw}
+.fleetHeading{width:68cqw;margin:1.2cqw auto .75cqw;filter:drop-shadow(0 .24cqw .44cqw #000)}
+.fleetHeading svg{display:block;width:100%}
+.cards{display:flex;gap:1.45cqw;margin-top:1cqw}
+.cards button,.recipes button{
+ --ink:#832317;
+ color:#301b12;border:1px solid #dea749;
+ background:radial-gradient(ellipse at 40% 32%,#fff6d6,transparent 74%),
+ repeating-linear-gradient(11deg,#7e4c1207 0 1px,transparent 1px 4px),#eed19a;
+ box-shadow:inset 0 0 1.6cqw #96501088,0 .35cqw .9cqw #0009
+}
+.cards .system{--ink:#193967}
+.cards .synthesis{--ink:#562452;background:radial-gradient(ellipse at 50% 32%,#fff8d7,#f7d37b 76%,#c5822a);box-shadow:inset 0 0 1.7cqw #b26918,0 0 1.3cqw #ffc84977}
+.cards .synthesis:before{border:.26cqw double var(--ink)}
+.cards .synthesis .miniature{background:radial-gradient(#88486e,#36122e);box-shadow:0 0 0 .21cqw #aa7323,0 0 0 .38cqw #ffeda4,0 0 1cqw #b57714}
+.cards .synthesis b:after{content:"✦";color:#782756}
+.cards button{position:relative;display:flex;flex-direction:column;align-items:center;width:22cqw;min-height:30cqw;padding:2.45cqw 2.2cqw 2cqw}
+.cards button:before,.cards button:after{content:"";position:absolute;pointer-events:none;inset:.52cqw;border:1px solid var(--ink)}
+.cards button:after{inset:.82cqw;border-color:#b98129}
+.cards i{position:absolute;inset:.33cqw auto auto .33cqw;width:6cqw;height:6cqw;background:url(vine.svg) center/contain no-repeat;z-index:1;pointer-events:none}
+.cards i:nth-child(2){left:auto;right:.33cqw;transform:scaleX(-1)}
+.cards i:nth-child(3){top:auto;bottom:.33cqw;transform:scaleY(-1)}
+.cards i:nth-child(4){inset:auto .33cqw .33cqw auto;transform:rotate(180deg)}
+.cards small{font-size:1.06cqw;letter-spacing:.12em;color:var(--ink)}
+.miniature{display:block;flex:none;width:5.9cqw;height:5.9cqw;border-radius:50%;background:radial-gradient(#ab3420,#601629);border:.24cqw double #ffdd71;outline:1px solid #78450d;box-shadow:0 .12cqw .24cqw #68391577}
+.system .miniature,.miniature.ascended{background:radial-gradient(#254c87,#101e47)}
+.cards .weapon small,.cards .system small{font-size:1cqw;letter-spacing:.055em}
+.cards .miniature{margin:1cqw 0 .74cqw}
+.recipes .miniature{width:3.55cqw;height:3.55cqw}
+.recipes button{column-gap:.65cqw}
+.cards .system b{font-size:1.6cqw}
+.cards b{color:var(--ink);font-size:1.8cqw;line-height:1.15}
+.cards b:after{content:"✦";display:block;color:#a36810;background:linear-gradient(#bc8837,#bc8837) center left/38% 1px no-repeat,linear-gradient(#bc8837,#bc8837) center right/38% 1px no-repeat;width:10cqw;margin:.4cqw auto;font-size:1.2cqw}
+.cards span{font:1.34cqw/1.32 Georgia,serif;color:#321e12;margin:0;text-wrap:pretty}
+.cards span:first-line{font-weight:bold;color:var(--ink);line-height:1.8}
+.cards .shortcut{margin-top:auto;padding-top:1.25cqw;font:1.05cqw system-ui}
+.cards kbd{display:inline-block;margin-left:.22cqw;padding:.08cqw .56cqw;border:1px solid currentColor;border-bottom-width:.2cqw;border-radius:.35cqw;font:bold 1.18cqw system-ui}
+.cards button:is(:hover,:focus-visible),.recipes button:enabled:is(:hover,:focus-visible){outline:.24cqw solid #ffdc77;filter:brightness(1.06);transform:translateY(-.25cqw)}
+.stats{width:58cqw;font:1.25cqw/1.9 system-ui;color:#88f3d3;margin-bottom:2cqw}
+
+span{display:block;font:1.2cqw/1.5 system-ui;color:#c5d6ec;margin-top:1cqw}
+
+nav{display:flex;gap:1cqw;margin-top:1.6cqw}
+nav button,.slots button,.arsenal>div:not(.recipes) button{background:#112038;box-shadow:none;padding:.7cqw 1.45cqw;font-size:1.3cqw}
+.slots button{margin:.4cqw;min-width:33cqw}
+button:disabled{opacity:.6;cursor:default}
+.arsenal p{font:1.2cqw/1.5 system-ui;margin:1cqw}
+.recipes{display:grid;gap:.4cqw;width:87%;margin-bottom:1cqw}
+.recipes button{display:grid;grid-template-columns:3.6cqw 22% 3.6cqw 1fr 12%;text-align:left;align-items:center;border:3px double #955913;padding:.48cqw 1cqw}
+.recipes b,.recipes em{color:#832317}
+.recipes span{color:#392818;font-size:1.04cqw;margin:.12cqw 0}
+.recipes em{text-align:right}
+nav .plus{background:#572579;color:#ffdf80;border:2px solid #ffda83}
+nav button:hover,.slots button:hover{background:#493049}
+.gallery{background:transparent;justify-content:flex-end;padding-bottom:1.3cqw}
+
+.music{display:flex;gap:1cqw;align-items:center;margin-top:1.2cqw;color:#ffda87;font:1.14cqw Georgia}
+.music button{font:1.16cqw Georgia;background:#0b1c2b;box-shadow:none;padding:.48cqw 1cqw}
+.music label{display:grid;gap:.2cqw;text-align:center}.music input{width:6cqw;accent-color:#edbd66}
+.music a{color:#e5d6ad}
+.yard{background:radial-gradient(ellipse,#31213a,#080b1c 78%)}
+.ledger{
+ position:relative;width:95%;padding:2.2cqw 3cqw 1.95cqw;
+ background:linear-gradient(90deg,#b4783633,transparent 7%,transparent 48%,#9968321c 50%,transparent 52%,transparent 93%,#b4783633),
+ repeating-linear-gradient(14deg,#80530e07 0 1px,transparent 1px 4px),radial-gradient(ellipse,#fff7d8,#eac488);
+ color:#381e19;border:.3cqw double #ffe094;outline:1px solid #79471d;box-shadow:inset 0 0 3cqw #935216aa,0 1cqw 5cqw #0009
+}
+.ledger:before{content:"";position:absolute;inset:.62cqw;border:.28cqw double #884829;pointer-events:none}
+.ledger i{position:absolute;width:9cqw;aspect-ratio:1;top:.42cqw;left:.42cqw;background:url(vine.svg) center/contain;pointer-events:none}
+.ledger i:nth-child(2){left:auto;right:.42cqw;transform:scaleX(-1)}
+.ledger i:nth-child(3){top:auto;bottom:.42cqw;transform:scaleY(-1)}
+.ledger i:nth-child(4){inset:auto .42cqw .42cqw auto;transform:rotate(180deg)}
+.yard h1{font-weight:bold;font-size:3.65cqw;color:#7b1b17;text-shadow:0 .13cqw #ffe9aa;margin:.35cqw}
+.yard small{color:#213665;font-size:1.02cqw;letter-spacing:.18em}
+.yard p{font:1.17cqw Georgia;color:#593321;margin:.68cqw auto}
+.funds{font:bold 1.48cqw Georgia;color:#512218}
+.yardgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:.74cqw;width:100%;margin:1.05cqw auto 1.3cqw}
+.yardgrid button{position:relative;background:#fff3cc91;box-shadow:inset 0 0 0 .17cqw #fff2cb;border:.23cqw double #ac7030;padding:.95cqw .76cqw;text-align:left;font-size:1.42cqw;min-height:6.64cqw;color:#731b18}
+.yardgrid.projects button{padding-left:6.34cqw}
+.workshop{position:absolute;width:4.95cqw;left:.71cqw;top:50%;transform:translateY(-50%);background:#1e3156;border:.24cqw double #ffdf83;outline:1px solid #794a1e}
+.yardgrid button:disabled{opacity:1;background:#b2977026;border-color:#ab8459;box-shadow:none}
+.yardgrid button:disabled .workshop{filter:saturate(.7)}
+.yardgrid button:disabled em{color:#724437}
+.yardgrid button:hover:enabled,.yardgrid button:focus-visible,.yardgrid .selected{background:#fff1a9;border-color:#7e2912;outline:.13cqw solid #c08c15}
+.yardgrid .selected{background:#ffdd84}
+.yardgrid span{font:1.09cqw/1.26 Georgia;color:#321e1a;margin-top:.38cqw}
+.yardgrid meter{display:block;width:100%;height:.68cqw;margin-top:.52cqw}
+.yardgrid meter::-webkit-meter-bar{background:#bfa678;border:0}
+.yardgrid meter::-webkit-meter-optimum-value{background:linear-gradient(90deg,#254475,#357391)}
+.yardgrid em{float:right;color:#184761;font:bold 1.1cqw Georgia}
+.yard nav{justify-content:center;margin:0}
+.yard nav button{font-size:1.25cqw;border:3px double #f4cb65;background:#172d50;color:#fff2c3}
+.yard nav button:last-child{background:#821e1e}
+.yard nav button:hover{outline:2px solid #99451a;filter:brightness(1.2)}
+.seal{width:7cqw;height:7cqw;display:block;flex:none;margin:auto}
+.firmament{transform-origin:50px 50px;animation:orbitSeal 14s linear infinite}
+@keyframes orbitSeal{to{transform:rotate(360deg)}}
+.cards .ascension,.folios button{
+ --ink:#ffdf80;color:#fff2d1;border:1px solid #ffde78;
+ background:radial-gradient(ellipse at 50% 35%,#693d89,#35174b 50%,#160d2c);
+ box-shadow:inset 0 0 1.5cqw #130620,0 0 1cqw #bb7dff70
+}
+.cards .ascension:before{border:.28cqw double #ffe799}
+.cards .ascension i{filter:brightness(1.65) saturate(.85)}
+.cards .ascension .seal{margin:.45cqw auto}
+.cards .ascension span{color:#fff1d8;font-size:1.19cqw}
+.cards .ascension span:first-line{line-height:1.35}
+.cards .ascension b:after{color:#ffd979}
+.cards .ascension .shortcut{color:gold;font-size:1.04cqw}
+.cards .ascension em{display:block;margin:.65cqw 0;color:#ffd879;font-size:1.12cqw}
+.codex{background:radial-gradient(ellipse at 50% 40%,#281934,#080817)}
+.codex h1{font-size:3.7cqw;margin:.6cqw}
+.codex p{font:1.13cqw/1.5 system-ui;margin:0 0 1cqw}
+.folios{width:93%;display:grid;grid-template-columns:repeat(3,1fr);gap:1cqw;margin-bottom:1.1cqw}
+.folios button{min-height:16cqw;padding:.68cqw 1.05cqw;outline-offset:-.42cqw;outline:1px solid #ab804a}
+.folios button:enabled:is(:hover,:focus-visible){outline:2px solid gold;filter:brightness(1.23)}
+.folios .seal{width:5.3cqw;height:5.3cqw}
+.folios b,.folios small,.folios em{display:block;color:gold}
+.folios span{font:1.09cqw/1.29 Georgia;color:ivory;margin:.46cqw auto}
+.folios small{font-size:1.02cqw;text-transform:none;letter-spacing:0;color:#f3cf8b;margin:.4cqw auto}
+.folios em{font:1cqw Georgia}
+.folios .hiddenSeal{background:#181329;opacity:1;box-shadow:none;border-color:#81586e}
+.hiddenSeal .seal{filter:brightness(.08) drop-shadow(0 0 3px #fabe65)}
+.hiddenSeal b{color:#bba9c5}
+.codex>button{padding:.7cqw 2cqw}
+.fusion{overflow:hidden;background:radial-gradient(circle,#76479bcc,#0a0216f2 55%);animation:veil 2.65s both}
+.union{width:18cqw;height:18cqw;display:grid;place-items:center;position:relative}
+.union>*{position:absolute}
+.union .miniature{width:9cqw;height:9cqw;animation:merge 1.2s both;--offset:22cqw}
+.union .miniature:first-child{--offset:-22cqw}
+.union .seal{width:16cqw;height:16cqw;animation:reveal 1.15s .88s both;filter:drop-shadow(0 0 2cqw #ffce75)}
+.fusion h1,.fusion p{animation:reveal .55s 1.05s both}
+@keyframes merge{0%{transform:translateX(var(--offset)) scale(.2);opacity:0}30%{transform:translateX(var(--offset));opacity:1}85%,100%{transform:translateX(0) scale(.2);opacity:0}}
+@keyframes reveal{0%{transform:scale(.3);opacity:0}35%{transform:scale(1.17);opacity:1}100%{transform:scale(1);opacity:1}}
+@keyframes veil{0%,100%{opacity:0}12%,90%{opacity:1}40%{background-color:#ffebbd}}
+@media(prefers-reduced-motion:reduce){.firmament,.fusion,.fusion *{animation:none!important}.union .miniature{display:none}}
+
+#flight,#rotate,#fullscreen{display:none}
+.touch{overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overflow:hidden}
+.touch button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.touch[data-mode=play] #flight{display:block;position:fixed;inset:0;pointer-events:none;--key:clamp(44px,13dvh,64px);--edge:max(12px,3vw);--bottom:9dvh}
+#flight button,#stick,#fullscreen{pointer-events:auto;touch-action:none;background:#0a193cbe;border:1px solid #e0b661bc;color:#ffebbe;box-shadow:inset 0 0 0 3px #08112aaf,0 2px 8px #02061b80;padding:0;font: bold 13px Georgia}
+#stick{position:absolute;left:var(--edge);bottom:var(--bottom);width:clamp(92px,30dvh,144px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle,#17244380 45%,#ac8c514d 46%,#07132b80 48%)}
+#stick b{width:39%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#fff1c5 8%,#6f4726 10%,#d2a458 16%,#704523 61%,#fde6a4 64%,#301a10 70%);pointer-events:none}
+#helm{position:absolute;bottom:var(--bottom);right:var(--edge);display:grid;grid-template-columns:repeat(2,calc(var(--key) + 13px));grid-auto-rows:var(--key);gap:7px}
+#flight button{border-radius:12px}
+#flight [data-flight]:not([data-flight=brake]){font:26px system-ui}
+#flight button.held,#flight button[aria-pressed=true],#flight button:active{background:#f5d48c;color:#1a2137}
+#pause{position:absolute;right:var(--edge);top:calc(50% - 55px);width:44px;height:44px}
+.touch:is([data-mode=cover],[data-mode=pause]) #fullscreen:not([hidden]){display:block;position:fixed;right:2vw;top:6px;padding:0 12px;height:40px;border-radius:8px}
+.touch section:not(.gallery){overflow-y:auto;overscroll-behavior:contain;justify-content:flex-start;padding-block:10px;font-size:max(14px,1.7cqw)}
+.touch section:not(.gallery)>*{flex-shrink:0;max-width:96%}
+.touch section:not(.gallery)>:first-child{margin-top:auto}
+.touch section:not(.gallery)>:last-child{margin-bottom:auto}
+.touch section button:not(.cards button){font-size:max(14px,1.6cqw);min-height:42px}
+.touch nav,.touch .music{flex-wrap:wrap}
+.touch .music{gap:12px}
+.touch .music input{width:76px;height:26px}
+.touch :is(footer,.music,.stats,.recipes span,.folios span,.folios small,.folios em,.yardgrid span,.yardgrid em,.funds,.yard p,.arsenal p,.codex p){font-size:max(13px,1.45cqw)}
+.touch .stats{width:88%;line-height:1.45}
+.touch small,.touch .yard small{font-size:max(11px,1.25cqw);letter-spacing:.12em}
+.touch .yardgrid,.touch .folios{grid-template-columns:repeat(2,1fr)}
+.touch .yardgrid:not(.projects){grid-template-columns:1fr}
+.touch .yardgrid button{padding:9px}
+.touch .yardgrid.projects button{padding-left:6.5cqw}
+.touch .recipes{width:94%;gap:6px}
+.touch .recipes button{padding:8px;grid-template-columns:4cqw 20% 4cqw 1fr 15%}
+.touch .cards{width:96%;justify-content:center;gap:1cqw}
+.touch .cards button{width:24%;padding:2.2cqw 1.3cqw;min-height:32cqw}
+.touch .cards button small{font-size:max(10px,1.2cqw);letter-spacing:0}
+.touch .cards b{font-size:max(15px,1.8cqw)}
+.touch .cards button span,.touch .cards .ascension em{font-size:max(13px,1.55cqw);line-height:1.23}
+.touch .cards button .shortcut{display:none}
+.touch .cards .miniature,.touch .cards .seal{width:6cqw;height:6cqw}
+.touch .fleetHeading{width:49cqw;margin:4px auto}
+.touch .gallery nav{justify-content:center}
+.touch .gallery nav button{font-size:12px;min-height:38px}
+@media (max-height:340px){
+ #pause{top:28%}
+ .touch .cover p,.touch .cover footer{margin-block:3px}
+ .touch .music i{display:none}
+}
+@media (orientation:portrait){
+ .touch #rotate{display:grid;place-content:center;text-align:center;position:fixed;inset:0;background:#050c20;color:#ffde94;font: bold 23px Georgia;gap:16px}
+ .touch #rotate span{font:16px Georgia;color:#fff4cd}
+}
+</style>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+ <linearGradient id="leaf" x2=".25" y2="1"><stop stop-color="#ffef9c"/><stop offset=".5" stop-color="#edb742"/><stop offset="1" stop-color="#ad5f18"/></linearGradient>
+ <linearGradient id="steel"><stop stop-color="#8399ac"/><stop offset=".47" stop-color="#fff9db"/><stop offset=".52" stop-color="#abc4cb"/><stop offset="1" stop-color="#587591"/></linearGradient>
+ <path id="star" d="M0-8 2-2 7 0 2 2 0 8-2 2-7 0-2-2Z" fill="#ffe483" stroke="none"/>
+ <g id="culverin">
+  <path d="M15 68 58 47 65 59 18 78Z" fill="#b65924"/>
+  <g transform="rotate(-25 50 50)">
+   <path d="M20 35H78V51H20Q9 43 20 35" fill="url(#leaf)"/>
+   <path d="M24 32H30V54H24ZM67 31H78V55H67Z"/>
+   <path d="M36 36V50M59 36V50M32 40H65" fill="none"/>
+   <ellipse cx="78" cy="43" rx="4" ry="12" fill="#2b1717"/>
+  </g>
+  <circle cx="47" cy="63" r="19"/><circle cx="47" cy="63" r="14" fill="#542024"/>
+  <path d="M47 48V78M32 63H62M37 53 57 73M37 73 57 53" stroke="#f4b94b" stroke-width="3"/>
+  <circle cx="47" cy="63" r="5"/><circle cx="74" cy="71" r="6" fill="url(#steel)"/>
+ </g>
+ <g id="lance">
+  <path d="M50 8 55 24 70 16 65 30 83 33 67 41 75 56 57 49 50 65 44 49 26 56 34 41 17 33 35 30 30 16 45 24Z"/>
+  <circle cx="50" cy="36" r="15" fill="#ed902c"/>
+  <path d="M47 46H53V86H47Z"/>
+  <path d="M50 14 61 44 50 56 39 44Z" fill="url(#steel)"/>
+  <path d="M50 19V51M40 56H60M43 61H57" stroke-width="3"/>
+  <path d="M42 63Q24 58 22 69L32 67 30 79Q42 76 42 63" fill="#e34229"/>
+ </g>
+ <g id="rocket">
+  <path d="M-6 12-10 24-3 21 0 35 6 23 10 24 6 12" fill="#ff7130"/>
+  <path d="M-7 1-14 15 0 12 14 15 7 1Z"/>
+  <path d="M-7-13H7V12H-7Z" fill="url(#steel)"/>
+  <path d="M0-32 10-12H-10Z" fill="#ed4627"/>
+  <path d="M-7-8H7M-7 7H7M0-5V4M-4-2H4"/>
+ </g>
+ <g id="rockets" transform="rotate(27 50 50)">
+  <use href="#rocket" transform="translate(30 55) scale(.73)"/>
+  <use href="#rocket" transform="translate(70 55) scale(.73)"/>
+  <use href="#rocket" transform="translate(50 45)"/>
+ </g>
+ <g id="guard">
+  <path d="M49 30Q30 14 51 10Q76 4 83 34L70 28 72 38Q60 18 49 30" fill="#f4452e"/>
+  <path d="M29 49Q27 25 49 23Q74 24 71 54L64 67 75 77 48 84 26 71 34 60Z" fill="url(#steel)"/>
+  <path d="M25 44 48 51 69 42 67 53 48 60 25 54Z" fill="#20182a"/>
+  <path d="M23 50 48 57 69 49 65 65 48 77 28 65Z" fill="url(#steel)"/>
+  <path d="M35 57 36 65M41 59 42 68M55 59 54 68M61 57 60 65M48 57V75"/>
+  <path d="M45 23H52L51 47 48 51 45 47Z"/><circle cx="70" cy="46" r="4"/>
+ </g>
+ <g id="bells" transform="rotate(12 50 50)">
+  <circle cx="50" cy="22" r="8" fill="none" stroke="#ffd163" stroke-width="5"/>
+  <circle cx="50" cy="74" r="9"/>
+  <path d="M20 68Q31 60 31 46Q32 25 50 25Q68 25 69 46Q69 60 80 68Z"/>
+  <path d="M27 59H73M33 38H67M20 67H80V73H20Z"/>
+  <path d="M50 40V56M43 46H57" stroke="#852323" stroke-width="4"/>
+  <path d="M21 31Q11 41 18 54M79 31Q89 41 82 54" fill="none" stroke="#ffdf83" stroke-width="3"/>
+ </g>
+ <g id="fire">
+  <path d="M48 39Q26 26 48 12Q44 23 55 24L58 10Q77 27 54 39" fill="#ff5121"/>
+  <path d="M49 38Q41 28 51 26L55 35Z" fill="#ffdf63" stroke="none"/>
+  <path d="M36 47C5 26 15 67 37 62M64 47C95 26 85 67 63 62" fill="none" stroke="#f5c85c" stroke-width="5"/>
+  <path d="M39 38H61L59 44Q86 53 58 78L61 83H39L42 78Q14 53 41 44Z"/>
+  <path d="M36 36H64V42H36ZM29 54H71L69 66H31Z" fill="#aa2e18"/>
+  <path d="M33 56 41 64 50 56 59 64 67 56" stroke="#ffe581" fill="none"/>
+ </g>
+ <g id="collection">
+  <circle cx="50" cy="50" r="31" fill="none" stroke="#ffce57" stroke-dasharray="4 5"/>
+  <path d="M50 17 70 48 50 83 30 48Z" fill="#56e6bd"/>
+  <path d="M50 17 44 48 50 83 58 48Z" fill="#d8ffdd"/>
+  <path d="M30 48H70M10 50H26L19 43M26 50 19 57M90 50H74L81 43M74 50 81 57" stroke="#ffdc71"/>
+ </g>
+ <g id="armor">
+  <path d="M19 30 37 19Q50 36 63 19L81 30 72 51 66 49 71 76 50 83 29 76 34 49 28 51Z" fill="url(#steel)"/>
+  <path d="M18 28 33 19 38 37 15 48ZM82 28 67 19 62 37 85 48Z"/>
+  <path d="M32 38Q50 60 68 38M50 49V72M32 58 50 64 68 58" fill="none"/>
+  <path d="M30 67 50 73 70 67 71 75 50 83 29 75Z"/>
+ </g>
+ <g id="shield">
+  <path d="M50 13Q65 24 80 21Q82 68 50 86Q18 68 20 21Q35 24 50 13Z"/>
+  <path d="M50 22Q62 30 73 29Q73 61 50 77Q27 61 27 29Q39 30 50 22Z" fill="#ba2c26"/>
+  <path d="M45 29H55V41H70V51H55V71L50 76 45 71V51H30V41H45Z" fill="#fff0b9" stroke="none"/>
+  <circle cx="50" cy="46" r="6"/>
+ </g>
+ <g id="hull">
+  <path d="M47 13V63H52V13ZM15 52Q48 65 85 48L68 76H32Z"/>
+  <path d="M46 20 25 24Q12 37 25 49L46 53Z" fill="#fff1c6"/>
+  <path d="M54 24Q76 35 76 44L54 51Z" fill="#fff1c6"/>
+  <path d="M34 27V46M26 35H42" stroke="#b12b1a" stroke-width="5"/>
+  <path d="M51 12 71 17 51 22Z" fill="#e33f25"/>
+  <path d="M24 62Q48 70 77 60M29 70H71" fill="none"/>
+  <path d="M22 78Q29 73 36 78T50 78T64 78T78 78" stroke="#9cd9de" fill="none"/>
+ </g>
+ <g id="speed">
+  <path d="M28 24Q29 42 46 50Q29 60 28 76H72Q71 60 54 50Q71 42 72 24Z" fill="url(#steel)"/>
+  <path d="M35 35H65L51 49V64L66 75H34L49 64V49Z" fill="#ffc851" stroke="none"/>
+  <path d="M24 17H76V25H24ZM24 75H76V83H24Z"/>
+  <path d="M29 44 10 35Q10 52 32 58L20 48ZM71 44 90 35Q90 52 68 58L80 48Z"/>
+ </g>
+ <g id="blade" transform="rotate(41 50 50)">
+  <path d="M50 5 57 18 55 62H45L43 18Z" fill="url(#steel)"/>
+  <path d="M50 19V60M50 66V89" stroke-width="5"/>
+  <path d="M31 58 50 62 69 58V67H31Z"/>
+  <circle cx="50" cy="88" r="5"/>
+ </g>
+ <g id="damage"><use href="#blade"/><use href="#blade" transform="translate(100 0) scale(-1 1)"/></g>
+ <g id="longbow" transform="rotate(-35 50 50)">
+  <path d="M27 10Q96 50 27 90L39 50Z" fill="none" stroke="#ffecaa" stroke-width="2"/>
+  <path d="M27 10Q96 50 27 90" fill="none" stroke="#e9ab38" stroke-width="6"/>
+  <path d="M15 42 31 42 40 49 31 58H15L22 50Z" fill="#f04528"/>
+  <path d="M24 50H81" stroke="#fff0c1" stroke-width="4"/>
+  <path d="M70 39 93 50 70 61 74 50Z" fill="url(#steel)"/>
+ </g>
+ <g id="sunburst">
+  <circle cx="50" cy="50" r="35" stroke="#ffe697" stroke-width="3" stroke-dasharray="5 4" fill="none"/>
+  <path d="M50 9 56 35 77 23 65 44 91 50 65 56 77 77 56 65 50 91 44 65 23 77 35 56 9 50 35 44 23 23 44 35Z"/>
+  <circle cx="50" cy="50" r="12" fill="#ce3721"/><use href="#star" x="50" y="50"/>
+ </g>
+ <g id="restoration">
+  <path d="M17 49A34 34 0 0 1 72 24M83 51A34 34 0 0 1 28 76" fill="none" stroke="#ffdf80" stroke-width="6"/>
+  <path d="M79 34 60 29 76 14ZM21 66 40 71 24 86Z"/>
+  <circle cx="70" cy="70" r="17" fill="#0b7557" stroke="#ffdf80"/>
+  <path d="M70 59V81M59 70H81" stroke="#fff7cb" stroke-width="7"/>
+ </g>
+ <g id="hullRegen"><use href="#hull" transform="translate(11 12) scale(.72)"/><use href="#restoration"/></g>
+ <g id="shieldRegen"><use href="#shield" transform="translate(11 11) scale(.72)"/><use href="#restoration"/></g>
+ <g id="crown"><path d="M24 14 39 21 50 6 61 21 76 14 69 32H31Z"/><path d="M31 33H69" stroke="#fff1a1" stroke-width="4"/><circle cx="50" cy="22" r="4" fill="#ca3324"/></g>
+ <g id="wings"><path d="M49 47Q25 30 13 32L24 43 15 40Q22 54 32 53L22 52Q35 68 48 60Z"/><path d="M22 38 42 48M26 47 42 53" fill="none"/></g>
+ <g id="wingPair"><use href="#wings"/><use href="#wings" transform="translate(100 0) scale(-1 1)"/></g>
+ <g id="brand"><path d="M50 80Q19 71 32 41L39 52Q34 30 53 17Q49 34 62 43L68 32Q86 72 50 80" fill="#f14a29"/><path d="M50 78Q31 65 48 43L50 56 60 49Q69 67 50 78Z"/></g>
+ <g id="crest0"><use href="#culverin" transform="translate(4 21) scale(.6)"/><use href="#culverin" transform="translate(96 21) scale(-.6 .6)"/><use href="#lance" transform="translate(11 10) scale(.78)"/><use href="#crown" transform="translate(24 51) scale(.52)"/></g>
+ <g id="crest1"><use href="#wingPair"/><use href="#rocket" transform="translate(50 45) scale(.93)"/><use href="#crown" transform="translate(25 60) scale(.5)"/></g>
+ <g id="crest2"><use href="#wingPair" transform="rotate(-55 50 50)"/><use href="#wingPair" transform="rotate(55 50 50)"/><use href="#wingPair"/><path d="M26 50Q50 24 74 50Q50 76 26 50Z" fill="#fff5cb"/><circle cx="50" cy="50" r="10" fill="#315193"/><use href="#star" transform="translate(50 50)"/></g>
+ <g id="crest3"><use href="#brand"/><use href="#bells" transform="translate(24 31) scale(.52)"/></g>
+ <g id="crest4"><use href="#brand" transform="rotate(180 50 50)"/><use href="#rocket" transform="translate(36 46) rotate(155) scale(.64)"/><use href="#rocket" transform="translate(64 46) rotate(205) scale(.64)"/><use href="#rocket" transform="translate(50 58) rotate(180) scale(.8)"/></g>
+ <g id="crest5"><path d="M20 32H29V40H37V32H63V40H71V32H80V58L50 80 20 58Z" fill="url(#steel)"/><use href="#shield" transform="translate(19 23) scale(.62)"/><use href="#crown" transform="translate(15 12) scale(.7)"/></g>
+</defs>
+</svg>
+<main><canvas width="960" height="540"></canvas><section></section></main>
+<div id="flight">
+ <div id="stick" role="group" aria-label="Flight stick"><b></b></div>
+ <button id="pause" aria-label="Pause voyage">Ⅱ</button>
+ <div id="helm">
+  <button data-flight="left" aria-label="Turn left">↶</button><button data-flight="right" aria-label="Turn right">↷</button>
+  <button id="strafe" aria-pressed="false">Strafe</button><button data-flight="brake">Brake</button>
+ </div>
+</div>
+<button id="fullscreen" hidden>Fullscreen</button>
+<div id="rotate">Pilgrim’s Path<span>Turn your device sideways to play.</span></div>
+<script src="soundtrack/score.js?v=chapel"></script><script src="soundtrack/effects.js"></script><script src="soundtrack/music.js"></script><script src="ascension.js?v=copy-review"></script><script src="game.js?v=helm"></script></html>

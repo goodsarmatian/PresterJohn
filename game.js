@@ -1,0 +1,2057 @@
+'use strict'
+const canvas=document.querySelector('canvas'), c=canvas.getContext('2d'), panel=document.querySelector('section')
+const weapons=[
+ ['Royal Culverins','Fire piercing shells from both sides.'],
+ ['Solar Lance','Sweep a piercing beam through a 14° arc.'],
+ ['Bombay Rockets','Rockets retarget and explode on impact.'],
+ ['Royal Guard','Each guard strikes once, then returns to rearm.'],
+ ['Cathedral Bells','Clear shots and knock back non-boss ships with a brief stun.'],
+ ['Greek Fire','Launch a canister that pauses, then bursts into flame.']
+]
+const gold='#ffda87', red='#ff5648', blue='#77e5ff', green='#6effb8'
+const colors=[red,'#ce87ff','#3ad5ab','#fa5377']
+const keys=new Set(), rand=Math.random, clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
+const angle=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x)
+const polar=(p,a,r)=>({x:p.x+Math.cos(a)*r,y:p.y+Math.sin(a)*r})
+const systems=[
+ ['XP Pickup Radius','radius',114,11.4,' units','Collect XP from farther away.'],
+ ['Damage Reduction','armor',0,5,'%','Take less damage from every hit.'],
+ ['Shield Capacity','maxShield',40,4,'','Gain 4 shield points now and raise the maximum.'],
+ ['Hull Integrity','maxHull',120,12,' HP','Repair 12 HP and raise maximum hull by 12.'],
+ ['Attack Speed','speed',0,10,'%','Shorten weapon cooldowns.'],
+ ['Attack Damage','power',0,10,'%','Increase weapon damage.'],
+ ['Weapon Range','reach',0,10,'%','Extend the reach of guns, beams, rockets and canisters.'],
+ ['Effect Radius','area',0,10,'%','Widen rocket blasts, bell pulses and fire pools.'],
+ ['Hull Regeneration','hullRegen',0,.5,' HP/s','Repair hull even under fire.'],
+ ['Shield Regeneration','shieldRegen',0,1,' shield/s','Restore shields under fire. Normal recharge still applies.']
+]
+function statValue(value){return Math.round(value*10)/10}
+function systemRank([,key,base,step]){return Math.round((p[key]-base-(p.bonuses?.[key]||0))/step)}
+function migrateStats(){
+ // Infer earned ranks from the old increments, excluding permanent Shipyard bonuses.
+ const previous={radius:6,armor:1,maxShield:2,maxHull:4,speed:3,power:3,reach:3,area:3}
+ for(const [,key,base,step] of systems){
+  if(!(key in previous))continue
+  const start=base+(p.bonuses?.[key]||0)
+  const rank=clamp(Math.round((p[key]-start)/previous[key]),0,10)
+  const value=statValue(start+rank*step)
+  if(key==='maxHull')p.hp+=value-p.maxHull
+  if(key==='maxShield')p.shield+=value-p.maxShield
+  p[key]=value
+ }
+}
+function improve([,key,,step]){
+ p[key]=statValue(p[key]+step)
+ if(key==='maxHull')p.hp+=step
+ if(key==='maxShield')p.shield+=step
+}
+function countText(n,one,many=one+'s'){return n+' '+(n===1?one:many)}
+function systemReport(){
+ return systems.map(([name,key,,,unit])=>name+' '+p[key]+unit).join(' · ')
+}
+const zoom=.8/1.5
+const halfViewX=480/zoom,halfViewY=270/zoom
+const baseRanges=[340,1100,710,0,0,440],fuseTime=.42
+function weaponRange(i){return baseRanges[i]*(1+p.reach/100)}
+function areaRadius(base){return base*(1+p.area/100)}
+// World coordinates. North is Earthward. The chart is generated once per run.
+const sectors=[
+ ['Outer Darkness','The Harrower',0,2400],
+ ['Graveyard of Worlds','The Foundry',1,4800],
+ ['Gates of Jupiter','The Grand Admiral',2,7600],
+ ['Red Dominion','The Red Prince',0,11400],
+ ['Broken Moon','The Lunar Fortress',1,16400],
+ ['Siege of Earth','The Last Battery',1,22800]
+]
+const finds=[
+ ['The Three Kings','The royal observatory has charted a gap in the debris. Every eleven minutes the stars behind it disappear in perfect order. The watch plots the outline of a cloaked fleet and sends its solution to the shield crews.',2],
+ ['The Reef Ark','A distress call comes from a ship carrying a living sea. Its reef has survived three hull breaches. The crew show our shipwrights how they grew new bulkheads across the wounds.',3,true],
+ ['The Toll at Jupiter','A Caliphate patrol offers safe passage for the price of one machine core. The quartermaster bargains them down to the casing. Their customs scanner can find a grain of metal at a thousand miles.',0],
+ ['The Ironwood Ark','The ark’s exterior is black with the shells of a forest beetle from the Great Interior. The insects survived the first bombardment. The admiralty orders a section of their overlapping armor copied for the fleet.',1,true],
+ ['The War for a Stone','Two machine colonies have spent nine generations fighting over the same piece of the Moon. As the rock splits, both fleets turn on the larger half. Our engineers salvage a twelve-gun loader from the smaller one.',4],
+ ['The Deep Ark','The great hunters of the Western Ocean have gone silent in their tanks. Then every one turns toward Earth. The hydrophones pick up an answering call beneath the ice. The gunners borrow the array to focus their fire.',5,true]
+]
+const leg=8400, finish=leg*sectors.length+1100
+let stage,entered,route,discoveries,inside,logbook
+// Fleet progress is shared by all slots. Each voyage carries its own starting bonuses.
+const projects=[
+ ['Keel Works','maxHull',12,'hull'],
+ ['Shield Foundry','maxShield',6,'shield capacity'],
+ ['Gunnery School','power',8,'% damage'],
+ ['Signal Corps','radius',20,'XP pickup radius'],
+ ['Engine Works','thrust',10,'flight speed'],
+ ['War College','rerolls',2,'redraws per voyage']
+]
+const orders=[
+ ['Vanguard','Destroy 100 enemies across voyages','Start with your chosen weapon at rank 4.',a=>a.kills>=100],
+ ['Rescue Fleet','Reach a gold beacon','Recruit ships at teal crosses. Each escort blocks one shot every 4 seconds.',a=>a.found],
+ ['Royal Reserve','Clear a gate','Survive one lethal hit per voyage with 30 HP and 3 seconds of immunity.',a=>a.gates>=1]
+]
+const prices=[1,5,10,16,24,...Array.from({length:20},(_,i)=>26+2*i)]
+const laterSteps=[4,2,3,6,3,2]
+function projectBonus(i,rank){
+ return Math.min(5,rank)*projects[i][2]+Math.max(0,rank-5)*laterSteps[i]
+}
+function migrateShipyard(){
+ // Update only the ranks on this voyage, without importing later purchases.
+ p.bonuses={...p.bonuses}
+ const early=[6,3,3,10,5,1],late=[2,1,1,3,2,1]
+ projects.forEach(([,key],i)=>{
+  const before=p.bonuses[key]||0
+  if(!before)return
+  const rank=before<=5*early[i]?before/early[i]:5+(before-5*early[i])/late[i]
+  if(!Number.isInteger(rank)||rank>25)return
+  const updated=projectBonus(i,rank),gain=updated-before
+  p.bonuses[key]=updated
+  p[key]=statValue(p[key]+gain)
+  if(key==='maxHull')p.hp+=gain
+  if(key==='maxShield')p.shield+=gain
+ })
+}
+// Saves are shared by origin. Never let stored text introduce menu markup.
+function readRecord(key){
+ return JSON.parse(localStorage.getItem(key),(k,v)=>{
+  if(k==='__proto__'||k==='constructor'||k==='prototype'||(typeof v==='string'&&v.includes('<')))throw Error('Invalid record')
+  return v
+ })
+}
+const yardKey='pilgrims-path-yard-v1'
+let fleet,temporary=false
+function fleetRecord(){
+ try{
+  const saved=readRecord(yardKey)
+  if(saved&&Number.isSafeInteger(saved.crowns)&&Array.isArray(saved.levels)&&saved.levels.length===projects.length&&saved.levels.every(n=>Number.isInteger(n)&&n>=0&&n<=prices.length)&&saved.records)return saved
+ }catch{}
+ return fleet||{crowns:0,levels:projects.map(()=>0),order:-1,kills:0,gates:0,found:false,records:{}}
+}
+function saveFleet(){
+ try{localStorage.setItem(yardKey,JSON.stringify(fleet));temporary=false}
+ catch{temporary=true}
+}
+function reward(win=false){
+ const combat=(kills>=10?1:0)+Math.floor(kills/50)
+ return combat+stage*3+discoveries.length*2+arks.length+(win?6:0)
+}
+function voyageKey(){return route.map(r=>r.bend.toString(36)).join('/')}
+function potential(){return Math.max(0,reward()-(fleet.records[voyageKey()]?.paid||0))}
+function settle(win){
+ if(!temporary)fleet=fleetRecord()
+ // Old saves have no unique ID. The route is fixed for every copy of the run.
+ const id=voyageKey()
+ const prior=fleet.records[id]||{paid:0,kills:0}
+ const total=reward(win),gain=Math.max(0,total-prior.paid)
+ const unlocked=orders.map(o=>o[3](fleet))
+ fleet.kills+=Math.max(0,kills-prior.kills)
+ fleet.gates=Math.max(fleet.gates,stage)
+ fleet.found||=discoveries.length>0
+ fleet.crowns+=gain
+ fleet.records[id]={paid:Math.max(total,prior.paid),kills:Math.max(kills,prior.kills)}
+ saveFleet()
+ return {gain,newOrders:orders.filter((o,i)=>!unlocked[i]&&o[3](fleet)).map(o=>o[0])}
+}
+function outfit(){
+ if(!temporary)fleet=fleetRecord()
+ p.bonuses={}
+ for(let i=0;i<projects.length;i++){
+  const [,key]=projects[i]
+  const bonus=projectBonus(i,fleet.levels[i])
+  p.bonuses[key]=bonus
+  p[key]=(p[key]||0)+bonus
+ }
+ p.hp=p.maxHull;p.shield=p.maxShield
+ p.order=fleet.order
+ p.reserve=p.order===2
+ if(p.order===0)ranks[starter]=4
+}
+function purchase(i){
+ if(!temporary)fleet=fleetRecord()
+ const cost=prices[fleet.levels[i]]
+ if(cost===undefined||fleet.crowns<cost)return false
+ fleet.crowns-=cost;fleet.levels[i]++;saveFleet()
+ return true
+}
+// Workshop miniatures use the same square grid as the ship sprites.
+const workshops=[
+ ['.......g........','.......grrrr....','.......grr......','......wg.w......','.....wwg.ww.....','....wdwg.www....','...wdddg.wwww...','..wwwdwg.wwwww..','.....wwg........','rg.....g.....ggg','.gggggggggggggr.','..rddddddddddr..','...rggrggrggr...','....rrrrrrrr....','.bbbb..bbbb..bb.','bb..bbbb..bbbb..'],
+ ['.......gg.......','.....ggwwgg.....','..gggwbwwbwggg..','..gwbbyggybbwg..','..gbbbbyybbbbg..','..gbbbbyybbbbg..','..gyyyyyyyyyyg..','..gyyyyyyyyyyg..','..gbbbbyybbbbg..','...gbbbyybbbg...','...gwbbyybbwg...','....gbbyybbg....','.....gbyybg.....','......gyyg......','.......gg.......','................'],
+ ['................','............yy..','..........yygr..','........gggggr..','......ggyggr....','....ggyggd......','..ggyggd........','.ggggrrrrrrr....','.grrrgggdd.r....','....ggdgg..rr...','...ggdddggrrrr..','...gddgddg......','...ggdddgg..dd..','....ggdgg..dwwd.','.....ggg...dddd.','................'],
+ ['.......g........','.......grrrr....','.......grrrrrrr.','.......grryyr...','.......grrr.....','.......g........','..gg.gggggg.gg..','..gwggwwwwggwg..','..gggggggggggg..','...dbbbwwbbbd...','...dwwbbbbwwd...','...dwwbbbbwwd...','...dbbbbbbbbd...','..ddbbddddbbdd..','..bbbbddddbbbb..','.gggggddddggggg.'],
+ ['......gggg......','..gg..gyyg..gg..','.gyygggyygggyyg.','.ggyyyyyyyyyygg.','..gyygddddgyyg..','..gggdgbbgdggg..','gggydgbwwbgdyggg','gyyydgbwwbgdyyyg','gyyydgbbbbgdyyyg','gggydggbbggdyggg','..ggggddddgggg..','..gyyyyyyyyyyg..','.ggyyggyyggyygg.','.gyygggyygggyyg.','..gg..gyyg..gg..','......gggg......'],
+ ['................','.......y........','......yyy.......','..ggg..y..ggg...','.gwwwgg.ggwwwg..','dgwrrwwgwwrrwgd.','dgwwwwwgwwwwwgd.','dgwgggwgwgggwgd.','dgwwwwwgwwwwwgd.','dgwgggwgwgggwgd.','dgwwwwwgwwwwwgd.','dggggwwgwwggggd.','drrrrgggggrrrrd.','.ddddddrrddddd..','.......rr.......','.......r........']
+]
+function workshopArt(i){
+ const ink={g:'#c68125',y:'#ffe471',r:'#a92a20',b:'#37659d',w:'#fff0bb',d:'#28172e'}
+ const pixels=workshops[i].map((row,y)=>Array.from(row,(k,x)=>ink[k]?'<rect x="'+x+'" y="'+y+'" width="1" height="1" fill="'+ink[k]+'"/>':'').join('')).join('')
+ return '<svg aria-hidden="true" class="workshop" shape-rendering="crispEdges" viewBox="-2 -2 20 20">'+pixels+'</svg>'
+}
+function shipyard(message=''){
+ if(!temporary)fleet=fleetRecord()
+ const cards=projects.map(([name,,,unit],i)=>{
+  const rank=fleet.levels[i],cost=prices[rank]
+  const next=cost===undefined?'':' → +'+projectBonus(i,rank+1)
+  return '<button '+(cost===undefined||cost>fleet.crowns?'disabled':'')+'>'+workshopArt(i)+'<b>'+name+'</b><em>'+(cost===undefined?'Complete':cost+' ♛')+'</em><span>Rank '+rank+'/'+prices.length+' · +'+projectBonus(i,rank)+next+(unit.startsWith('%')?'':' ')+unit+'</span><meter aria-label="Project rank" max="'+prices.length+'" value="'+rank+'"></meter></button>'
+ }).join('')
+ const choices=orders.map(([name,goal,perk,unlocked],i)=>{
+  const active=fleet.order===i,open=unlocked(fleet)
+  return '<button class="'+(active?'selected':'')+'" '+(open?'':'disabled')+'><b>'+name+'</b><em>'+(active?'Active':open?'Select':'Locked')+'</em><span>'+(open?perk:goal+(i===0?' · '+fleet.kills+'/100':''))+'</span></button>'
+ }).join('')
+ overlay('yard','<div class="ledger">'+'<i></i>'.repeat(4)+'<small>Permanent improvements · New voyages only</small><h1>Royal Shipyard</h1><div class="funds">✦ &nbsp; ♛ '+countText(fleet.crowns,'crown')+' &nbsp; ✦</div><p>'+(temporary?'Storage unavailable. Progress lasts until you close this page.':message||'Earn crowns even in defeat. Destroy 10 enemies for your first crown. Each rank lasts across voyages.')+'</p><div class="yardgrid projects">'+cards+'</div><small>Standing orders · Choose one before departure</small><div class="yardgrid">'+choices+'</div><nav><button>Title Screen</button><button>Launch Voyage ›</button></nav></div>',[
+  ...projects.map(([name],i)=>()=>{if(purchase(i))shipyard(name+' improved to rank '+fleet.levels[i]+'.')}),
+  ...orders.map(([name,,,open],i)=>()=>{if(open(fleet)){fleet.order=fleet.order===i?-1:i;saveFleet();shipyard(fleet.order===i?name+' selected.':'Standing order cleared.')}}),
+  home,start])
+}
+function archive(){
+ try{return readRecord('pilgrims-path-log-v1')||{runs:0,best:0,found:[]}}
+ catch{return {runs:0,best:0,found:[]}}
+}
+function remember(){
+ try{localStorage.setItem('pilgrims-path-log-v1',JSON.stringify(logbook))}catch{}
+}
+function chart(){
+ stage=entered=0;inside=true;discoveries=[]
+ logbook=archive();logbook.runs++;remember()
+ route=sectors.map((_,i)=>({side:rand()<.5?-1:1,bend:rand()*310-155,offset:.42+rand()*.16}))
+}
+function lanes(d){
+ const i=clamp(Math.floor(d/leg),0,5),r=route[i],u=clamp(d/leg-i,0,1)
+ return {x:480+Math.sin(u*Math.PI*2)*420+Math.sin(u*Math.PI)*r.bend,
+  width:1090+160*Math.cos(2*Math.PI*u)}
+}
+// The signal sits at the end of a winding cul-de-sac, not on a parallel route.
+function branch(i,u){
+ const r=route[i],d=(i+r.offset)*leg
+ const reach=5850+Math.abs(r.bend)*4
+ return {x:lanes(d).x+r.side*reach*u,
+  y:270-d+Math.sin(u*Math.PI*2)*(810+r.bend)+430*Math.sin(3*Math.PI*u)}
+}
+function site(i){return branch(i,1)}
+function branchFraction(i,x){
+ const a=branch(i,0),b=site(i)
+ return clamp((x-a.x)/(b.x-a.x),0,1)
+}
+function clearance(q){
+ const L=lanes(270-q.y)
+ const main=L.width-Math.abs(q.x-L.x)
+ if(stage>=6||main>240)return main
+ const tip=branch(stage,branchFraction(stage,q.x))
+ return Math.max(main,550-dist(q,tip))
+}
+// Jittered world grid keeps individual rocks fixed as the view moves.
+function debrisAt(i,j){
+ let seed=Math.imul(i,374761393)^Math.imul(j,668265263)^173
+ function noise(){
+  seed=Math.imul(seed^(seed>>>13),1274126177)
+  return ((seed^(seed>>>16))>>>0)/4294967296
+ }
+ const q={x:(i+.17+.66*noise())*70,y:(j+.17+.66*noise())*70}
+ const depth=-clearance(q)
+ if(depth< -205)return null
+ const density=clamp((depth+205)/660,0,1)
+ if(noise()>.05+.92*density)return null
+ q.r=Math.round(3+density*(11+noise()*24))
+ q.angle=noise()*Math.PI*2
+ q.scrap=noise()<.30
+ return q
+}
+function nearbyDebris(w,h,visit){
+ for(let i=Math.floor((p.x-w)/70);i<=Math.floor((p.x+w)/70);i++)
+  for(let j=Math.floor((p.y-h)/70);j<=Math.floor((p.y+h)/70);j++){
+   const q=debrisAt(i,j)
+   if(q)visit(q)
+  }
+}
+function collision(q){
+ if(q.r>=9&&dist(q,p)<q.r+15)hit(6+Math.floor(q.r*.4))
+}
+function pressure(){return (1+t/135+stage*.12)*(1+1.6*(p?.cycle||0))}
+function gate(){return (stage+1)*leg}
+function discover(){
+ const [name,story,index]=finds[stage],s=systems[index]
+ discoveries.push(stage)
+ if(!logbook.found.includes(stage)){logbook.found.push(stage);remember()}
+ const ark=!!finds[stage][3]
+ if(ark)arks.push(name)
+ let gains=0
+ while(gains<3&&systemRank(s)<10){improve(s);gains++}
+ p.hp=Math.min(p.maxHull,p.hp+(ark?42:18))
+ overlay('story','<small>'+sectors[stage][0]+' · '+(ark?'Living ark':'Ship’s log')+'</small><h1>'+name+'</h1><p style="width:58cqw">'+story+'</p><small>'+s[0]+(gains?' +'+statValue(gains*s[3])+s[4]:' at maximum rank')+' · Hull repaired</small><br><button>Return to the passage</button>',[resume])
+}
+const rescueColor='#65ffe4', rescueRadius=130
+function distress(){
+ if(p.order!==1||stage>=sectors.length||p.escorts.some(e=>e.sector===stage))return null
+ const d=(stage+.28)*leg
+ return {x:lanes(d).x-route[stage].side*380,y:270-d}
+}
+function flyFleet(dt){
+ const q=distress()
+ if(q&&p.hp>0&&dist(q,p)<=rescueRadius){
+  p.escorts.push({...q,sector:stage,ready:t})
+  effect(q,rescueRadius,rescueColor,.55)
+  announce('Ship rescued   ·   Point defense online   ·   '+p.escorts.length+' / 6')
+ }
+ p.escorts.forEach((e,i)=>{
+  const row=1+Math.floor(i/2),a=p.bank+Math.PI/2
+  const dest=polar(polar(p,a,row*47),p.bank,(i%2?1:-1)*(42+row*30))
+  const follow=1-Math.exp(-dt*7)
+  e.x+=(dest.x-e.x)*follow;e.y+=(dest.y-e.y)*follow
+  e.bank=p.bank
+ })
+}
+function interceptShot(s){
+ if(!p.escorts.length||dist(s,p)>155)return false
+ // Save charges for rounds on course to hit the flagship.
+ const dx=p.x-s.x,dy=p.y-s.y,cx=Math.cos(s.a),cy=Math.sin(s.a)
+ if(dx*cx+dy*cy<0||Math.abs(dx*cy-dy*cx)>20)return false
+ const e=p.escorts.find(q=>q.ready<=t)
+ if(!e)return false
+ e.ready=t+4
+ effect(s,25,rescueColor,.22,{interceptor:{x:e.x,y:e.y}})
+ return true
+}
+function navigation(dt){
+ const d=270-p.y
+ inside=clearance(p)>=0
+ nearbyDebris(60,60,collision)
+ logbook.best=Math.max(logbook.best,d)
+ if(stage===sectors.length)return
+ if(!discoveries.includes(stage)&&dist(p,site(stage))<58&&p.hp>0){discover();return}
+ if(!boss&&!p.clearing&&gate()-d<570){
+  boss=enemy(3)
+  const hp=sectors[stage][3]*(1+5*p.cycle)
+  Object.assign(boss,{x:480,y:270-gate()+140,faction:sectors[stage][2],hp,maxHp:hp,timer:1.1,salvo:0,specialTimer:3.2,marks:[]})
+  announce(sectors[stage][1].toUpperCase()+'   ·   Destroy the gatekeeper')
+ }
+}
+function defeatBoss(){
+ boss=null
+ p.clearing=true
+ p.hp=p.maxHull
+ p.shield=p.maxShield
+ // Surviving patrols must return to combat, including ships already exiting.
+ for(const e of foes){
+  delete e.exitAngle
+  e.passTime=0;e.formation=0;e.committed=false
+ }
+ announce('Gatekeeper defeated · Hull and shields restored')
+}
+function breach(){
+ p.clearing=false
+ advanceRecall(true)
+ stage++;warrants++;entered=t;phase=Math.min(3,stage);specialistSeen=false
+ boss=null;foes=[];shots=[];fx=[];gems=[];p.loot=[];spawn=1.4
+ xp+=12+stage*3;remember()
+ announce(stage===6?'PASSAGE OPEN   ·   Reach the Earth beacon':sectors[stage][0].toUpperCase()+'   ·   Warrant earned')
+}
+function healthFraction(e){return clamp(e.hp/e.maxHp,0,1)}
+function bossPhase(e){return healthFraction(e)>2/3?1:healthFraction(e)>1/3?2:3}
+function hostileSound(key,q){
+ globalThis.PilgrimMusic?.fire(key,false,q.x-p.x,dist(q,p))
+}
+function barrage(e,a,launch){
+ const n=e.salvo++,tier=bossPhase(e)-1
+ const fan=(count,gap,v,dir=a)=>{
+  for(let j=0;j<count;j++)launch(dir+(j-(count-1)/2)*gap,v+tier*12,17+stage+tier)
+ }
+ e.timer=[1.28,1.42,1.36,1.18,1.35,1.08][stage]*(1-tier*.13)
+ switch(stage){
+  case 0:fan(5+2*tier,.24,187);break
+  case 1:fan(14,Math.PI/7,148,n*.24);fan(1+tier,.18,212);break
+  case 2:fan(5+tier,.15,248,a+(n%2?.19:-.19));break
+  case 3:fan(7+2*tier,.2,219);fan(5,.31,137,a+(n%2?.14:-.14));break
+  case 4:fan(20,Math.PI/10,160,n*.25);fan(3+2*tier,.16,232);break
+  case 5:fan(16,Math.PI/8,168,-n*.32);fan(5+2*tier,.2,255);break
+ }
+}
+// Reticles lock onto world positions. The ship can dodge after the warning.
+function bombard(e,dt,velocity){
+ const tier=bossPhase(e)-1
+ e.specialTimer-=dt
+ if(e.specialTimer<=0&&dist(e,p)<840){
+  e.specialTimer=5.4-.45*stage-.52*tier
+  const mark=(q,r,delay=0)=>{
+   const duration=1.14-.09*tier+delay
+   e.marks.push({x:q.x,y:q.y,r,left:duration,duration})
+  }
+  const axis=angle(e,p)
+  mark(p,76+tier*7)
+  if(stage===0&&tier)mark(polar(p,axis,143),65,.26)
+  if(stage===1)for(const side of [-1,1])mark(polar(p,0,side*164),70,.16)
+  if(stage===2)for(const step of [1,2,3]){
+   const dir=Math.hypot(velocity.x,velocity.y)>0?Math.atan2(velocity.y,velocity.x):axis
+   mark(polar(p,dir,step*117),67,.21*step)
+  }
+  if(stage===3)for(let j=0;j<4;j++)mark(polar(p,axis+j*Math.PI/2,185),69,.38)
+  if(stage===4)for(let j=0;j<6;j++)mark(polar(p,axis+j*Math.PI/3,222),64,j*.11)
+  if(stage===5)for(let j=1;j<=7;j++)mark(polar(p,axis+j*1.1,105+j*24),77,j*.14)
+ }
+ e.marks=e.marks.filter(m=>{
+  m.left-=dt
+  if(m.left>0)return true
+  hostileSound('blast',m)
+  effect(m,m.r,red,.32)
+  effect(m,m.r*.76,amber,.23)
+  if(dist(p,m)<m.r)hit(29+stage*2)
+  return false
+ })
+}
+
+const briefings=[
+ 'INFERNAL HOST   ·   Dodge white tusks · Other wings circle and fire',
+ 'MACHINE COLONIES   ·   Change course as the grid fires',
+ 'CALIPHATE FLEET   ·   Steer between the volleys',
+ 'CROSSFIRE   ·   Lead rival fleets into one another’s guns'
+]
+let phase, specialistSeen, mixedWave, wave, state,p,t,spawn,foes,shots,gems,fx,level,xp,kills,ranks,cool,arks,boss,target,notice,until
+function overlay(mode,html,actions){
+ state=mode
+ target=null
+ touchReset(mode)
+ panel.scrollTop=0
+ keys.clear()
+ panel.className=mode
+ const mixer=['cover','pause','end'].includes(mode)
+ panel.innerHTML=html+(mixer?'<div class="music"><button id="music-switch" title="Toggle all audio (M)">Play audio</button><label>Chant<input type="range" id="music-level" min="0" max="100"></label><label>Space<input type="range" id="space-level" min="0" max="100"></label><label>Weapons<input type="range" id="arms-level" min="0" max="100"></label><i id="music-track"></i><a href="soundtrack/index.html" target="_blank" rel="noopener">Playlist ↗</a></div>':'')
+ panel.querySelectorAll('button').forEach((b,i)=>b.onclick=actions[i])
+ if(mixer)globalThis.PilgrimMusic?.mount()
+}
+const recipes=[
+ ['The King’s Thunder',4,'Flanks · 2 × 70°','Every third volley fires three extra shells per side.'],
+ ['Spear of Dawn',5,'Bow · 50°','The first hit splits off two additional beams.'],
+ ['The Monsoon',0,'Flanks · 2 × 90°','Larger blasts. Collect 8 XP to fire a bonus salvo.'],
+ ['The Iron Procession',3,'Intercept · 360°','Each returning guard blocks one shot. Three sentries guard the bow.'],
+ ['The Great Peal',2,'Pulse · 360°','Reflect up to 16 shots per pulse.'],
+ ['The Sea of Fire',1,'Stern · 130°','Launch three timed canisters in a fan across the stern.']
+]
+let synthesized,warrants,starter=0,pinned=-1,returnMode
+const maxWeaponRank=10,synthesisSystemRank=3
+function eligible(i){return ranks[i]===maxWeaponRank&&!synthesized[i]&&systemRank(systems[recipes[i][1]])>=synthesisSystemRank}
+function back(){if(returnMode==='cover')home();else paused()}
+function arsenal(from){
+ returnMode=from
+ const live=from==='pause'
+ const rows=recipes.map(([name,j,arc,desc],i)=>{
+  const progress=live?' '+Math.min(synthesisSystemRank,systemRank(systems[j]))+'/'+synthesisSystemRank:''
+  const action=live?(fused(i)?'Ascended':synthesized[i]?'Synthesized':eligible(i)&&!warrants?'Need warrant':pinned===i?'Unpin':weaponPool().includes(i)||ranks[i]?'Pin':'No slot'):(starter===i?'Selected':'Choose')
+  return '<button '+(['Ascended','Synthesized','Need warrant','No slot'].includes(action)?'disabled':'')+'>'+miniature(i)+'<b>'+weapons[i][0]+(live?' '+ranks[i]+'/'+maxWeaponRank:'')+'<span>'+arc+'</span></b>'+miniature(i,true)+'<div>'+name+' · '+systems[j][0]+progress+'<span>'+desc+'</span></div><em>'+action+'</em></button>'
+ }).join('')
+ overlay('arsenal','<small>Royal Arsenal · Weapon Synthesis</small><p>Weapon rank 10 + stat rank 3 + 1 warrant gives a 25% chance of a Synthesis card per draw.<br>'+(live?'Pinned recipes take priority. Warrants held · '+warrants:'Choose a starting weapon. The other two slots open during the voyage.')+'</p><div class="recipes">'+rows+'</div><div><button>Compare Animations</button> <button>Ascension Codex</button> <button>Back</button></div>',[...recipes.map((_,i)=>()=>{
+  if(!live)starter=i
+  else pinned=pinned===i?-1:i
+  arsenal(from)
+ }),()=>gallery(),codex,back])
+}
+function snapshot(){
+ return JSON.stringify({version:3,stage,entered,route,discoveries,inside,phase,specialistSeen,mixedWave,wave,p,t,spawn,foes,
+  shots:shots.map(s=>({...s,pierce:s.pierce&&[...s.pierce].map(e=>foes.indexOf(e)).filter(i=>i>=0)})),
+  gems,fx,level,xp,kills,ranks,cool,arks,boss:foes.indexOf(boss),notice,until,evolved:synthesized,warrants,starter,pinned})
+}
+function restore(s){
+ if(![1,2,3].includes(s.version)||!s.route||!s.p)throw Error('Invalid save')
+ ;({stage,entered,route,discoveries,inside,phase,specialistSeen,mixedWave,wave,p,t,spawn,foes,shots,gems,fx,level,xp,kills,ranks,cool,arks,notice,until,evolved:synthesized,warrants,starter,pinned}=s)
+ p.escorts??=[];p.vx??=0;p.vy??=0;p.cycle??=0
+ if(p.ascension!=null)recordAscension(p.ascension)
+ p.reach??=0;p.area??=0;p.hullRegen??=0;p.shieldRegen??=0
+ if(s.version<3){
+  p={...p}
+  if(s.version===1)migrateStats()
+  migrateShipyard()
+ }
+ p.loot??=[];p.buffs??={};p.dropAt??=nextRelic()
+ // Keep Synthesis weapons from older saves.
+ synthesized.forEach((yes,i)=>{if(yes)ranks[i]=maxWeaponRank})
+ for(const shot of shots)if(shot.pierce)shot.pierce=new Set(shot.pierce.map(i=>foes[i]))
+ boss=foes[s.boss]||null;logbook=archive()
+ if(boss&&!boss.maxHp){
+  // Preserve health percentage in saves made before the three-phase encounters.
+  const prior=[760,1550,2400,3650,5100,7000][stage]
+  boss.maxHp=sectors[stage][3]
+  boss.hp=boss.hp/prior*boss.maxHp
+  boss.specialTimer=3.2;boss.marks=[]
+ }
+ arks=discoveries.filter(i=>finds[i][3]).map(i=>finds[i][0])
+ draw();paused()
+}
+function slots(from,mode='Load',message=''){
+ returnMode=from
+ let saved=[]
+ try{for(let i=0;i<3;i++){
+  try{
+   const s=readRecord('pilgrims-path-slot-'+i)
+   if(s&&(![1,2,3].includes(s.version)||!s.p||!Number.isInteger(s.level)||!Number.isInteger(s.stage)||s.stage<0||s.stage>6||
+    ![s.route,s.discoveries,s.foes,s.shots,s.gems,s.fx,s.ranks,s.cool,s.evolved].every(Array.isArray)))throw Error('Invalid save')
+   saved.push(s)
+  }catch(err){if(err.name==='SecurityError')throw err
+   saved.push(null);message='Slot '+(i+1)+' could not be read.'
+  }
+ }}
+ catch{overlay('slots','<p>Browser storage is unavailable in this window.</p><button>Back</button>',[back]);return}
+ const actions=saved.map((s,i)=>()=>{
+  if(mode==='Load'){if(s){if(from==='pause')overlay('slots','<p>Load this voyage? Unsaved progress will be lost.</p><button>Load</button><button>Cancel</button>',[()=>restore(s),()=>slots(from)]);else restore(s)}return}
+  const save=()=>{
+   try{localStorage.setItem('pilgrims-path-slot-'+i,snapshot());slots(from,'Save','Saved in slot '+(i+1))}
+   catch{slots(from,'Save','Could not save. Check browser storage.')}
+  }
+  if(s)overlay('slots','<p>Replace the voyage in slot '+(i+1)+'?</p><button>Replace</button><button>Cancel</button>',[save,()=>slots(from,mode)])
+  else save()
+ })
+ const rows=saved.map((s,i)=>'<button '+(!s&&mode==='Load'?'disabled':'')+'>Slot '+(i+1)+' · '+(s?(sectors[s.stage]?.[0]||'Earth')+(s.p?.cycle?' · NG+'+s.p.cycle:'')+' · Lv '+s.level+' · '+Math.floor(s.t/60)+'m '+Math.floor(s.t%60)+'s':'Empty')+'</button>').join('')
+ overlay('slots','<small>'+mode+' voyage</small><p>'+(message||'Stored in this browser on this device.')+'</p>'+rows+'<button>Back</button>',[...actions,back])
+}
+function home(){
+ if(!temporary)fleet=fleetRecord()
+ if(!fleet.found&&archive().found.length){fleet.found=true;saveFleet()}
+ overlay('cover','<small>✦ &nbsp; Prester John &nbsp; ✦</small><h1>Pilgrim’s Path</h1><p>Break the blockade of Earth.<br>Bring the living arks of the Indies home.</p><button>Begin Voyage &nbsp; ›</button><nav><button>Shipyard · '+fleet.crowns+' ♛</button><button>Load</button><button>Royal Arsenal</button></nav><footer>'+(touchMode?'Left stick to fly · Hold arrows to turn · Tap Strafe to lock heading':'WASD or drag to fly · Space to brake · P to pause')+'</footer>',[start,()=>shipyard(),()=>slots('cover'),()=>arsenal('cover')])
+}
+function paused(){
+ overlay('pause','<small>Sancta Maria · '+(p.cycle?cycleName(p.cycle)+' · ':'')+countText(warrants,'warrant')+' · '+(p.order>=0?orders[p.order][0]+(p.order===1?' · '+countText(p.escorts.length,'escort'):''):'No standing order')+'</small><h1>Voyage Paused</h1><p>Fly north between the debris belts. Follow gold beacons out and back.<br>'+(touchMode?'Tap Strafe to lock heading · Hold arrows to turn · Hold Brake to stop':'Shift to strafe · Q / E to turn · Space to brake')+'<br>Pending · '+countText(potential(),'crown')+' &nbsp; · &nbsp; Voyage '+logbook.runs+' · Log entries '+logbook.found.length+'/6 · Best approach '+Math.min(100,Math.floor(logbook.best*100/finish))+'%</p><div class="stats">'+systemReport()+'</div><button>Resume</button><nav><button>Save</button><button>Load</button><button>Royal Arsenal</button><button>Title Screen</button></nav>',[resume,()=>slots('pause','Save'),()=>slots('pause'),()=>arsenal('pause'),()=>overlay('slots','<p>Leave this voyage? Unsaved progress will be lost.</p><button>Title Screen</button><button>Cancel</button>',[home,paused])])
+}
+function pause(){
+ if(state==='yard')home()
+ else if(state==='play')paused()
+ else if(state==='pause')resume()
+ else if(state==='gallery'||state==='codex')arsenal(returnMode)
+ else if(state==='arsenal'||state==='slots')back()
+}
+function announce(s){notice=s;until=t+4}
+function start(){
+ p={x:480,y:270,vx:0,vy:0,ifr:0,bank:0,orbit:0,cycle:0,escorts:[]}
+ for(const [,key,base] of systems)p[key]=base
+ p.hp=p.maxHull;p.shield=p.maxShield
+ specialistSeen=false;phase=mixedWave=wave=t=spawn=xp=kills=0;level=1;boss=null;chart()
+ foes=[];shots=[];gems=[];fx=[];arks=[]
+ ranks=weapons.map((_,i)=>+(i===starter));cool=ranks.map(()=>0)
+ synthesized=ranks.map(()=>false);pinned=-1;warrants=0
+ outfit()
+ Object.assign(p,{salvos:0,charge:0,screen:[0,0,0],loot:[],buffs:{},dropAt:nextRelic()})
+ resume();announce('NORTH TO EARTH   ·   Avoid large debris   ·   Gold beacons mark discoveries')
+}
+function resume(){overlay('play','',[])}
+function cycleName(n){return 'New Game +'+(n>1?n:'')}
+function newGamePlus(){
+ if(state!=='end'||endingCue!==7)return
+ const previous=p,build={ranks,synthesized,warrants,pinned,level,xp}
+ start()
+ ;({ranks,synthesized,warrants,pinned,level,xp}=build)
+ // Carry the winning build, never its transient combat objects or clocks.
+ for(const [,key] of systems)p[key]=previous[key]
+ p.cycle=(previous.cycle||0)+1
+ p.order=previous.order;p.reserve=p.order===2
+ p.bonuses=previous.bonuses
+ p.thrust=previous.thrust
+ p.rerolls=Math.max(previous.rerolls||0,previous.bonuses?.rerolls||0)
+ p.hp=p.maxHull;p.shield=p.maxShield
+ if(previous.ascension!=null)installAscension(previous.ascension)
+ announce(cycleName(p.cycle).toUpperCase()+'   ·   The blockade returns')
+}
+function end(win){
+ endingCue=win?7:6
+ const {gain,newOrders}=settle(win)
+ remember()
+ overlay('end','<small>'+clock()+' &nbsp; ✦ &nbsp; '+countText(kills,'enemy','enemies')+' destroyed</small><h1>'+(win?'The King Has Returned':'The Flagship Has Fallen')+'</h1><p>'+countText(stage,'gate')+' cleared · '+arks.length+' of 3 arks saved'+(win?'<br>'+(arks.length?'Arks in Earth orbit · '+arks.join(' · '):'The landing fleet arrives without the living arks.'):'')+'</p><small>+'+countText(gain,'crown')+' · Treasury '+fleet.crowns+'</small><span>'+(newOrders.length?'Unlocked · '+newOrders.join(' · '):'1 crown at 10 kills · +1 per 50 kills · +3 per gate · +2 per discovery · +1 per ark · +6 for victory')+'</span><nav><button>Royal Shipyard</button><button>New Voyage</button>'+(win?'<button class="plus">'+cycleName(p.cycle+1)+' ›</button>':'')+'</nav><footer>'+(win?'Keep your build and level · Enemy hull ×'+(8+7*p.cycle)+' · Boss hull ×'+(6+5*p.cycle)+' · Faster waves<br>':'')+(temporary?'Session only · Storage unavailable':'Esc · Title Screen')+'</footer>',[()=>shipyard(),start,...(win?[newGamePlus]:[])])
+}
+function needed(){return 5+Math.ceil(level*2.6)}
+const weaponLimit=3
+function equipped(){
+ const loadout=ranks.map((r,i)=>i).filter(i=>ranks[i]>0&&!fused(i))
+ if(p.ascension!=null)loadout.unshift(weapons.length+p.ascension)
+ return loadout
+}
+function weaponPool(){
+ const full=equipped().length>=weaponLimit
+ return ranks.map((r,i)=>i).filter(i=>ranks[i]<maxWeaponRank&&(!full||ranks[i]>0))
+}
+const emblems=['culverin','lance','rockets','guard','bells','fire','collection','armor','shield','hull','speed','damage','longbow','sunburst','hullRegen','shieldRegen']
+function miniature(i,ascended=false){
+ const mark='<use href="#'+emblems[i]+'"/>'
+ return '<svg class="miniature'+(ascended?' ascended':'')+'" aria-hidden="true" viewBox="0 0 100 100" fill="url(#leaf)" stroke="#381b18" stroke-width="2" stroke-linejoin="round">'+
+  (ascended?'<g transform="translate(12 22) scale(.76)">'+mark+'</g><use href="#crown"/>':mark)+'</svg>'
+}
+// A miniature gold-leaf alphabet for the draft heading.
+const fleetHeading=(()=>{
+ const glyphs={
+  E:[255,99,97,100,124,100,97,99,255],
+  Q:[60,102,195,195,195,203,199,102,62,7,3],
+  U:[231,195,195,195,195,195,195,102,60],
+  I:[15,6,6,6,6,6,6,6,15],
+  P:[254,99,99,99,126,96,96,96,240],
+  T:[255,219,153,24,24,24,24,24,60],
+  H:[231,195,195,195,255,195,195,195,231],
+  F:[255,99,97,100,124,100,96,96,240],
+  L:[240,96,96,96,96,96,97,99,255]
+ }
+ let path='',x=19
+ for(const letter of 'EQUIP THE FLEET'){
+  if(letter===' '){x+=4;continue}
+  const w=letter==='I'?4:8
+  glyphs[letter].forEach((row,y)=>{
+   for(let j=0;j<w;j++)if(row&(1<<(w-1-j)))path+='M'+(x+j)+' '+(y+2)+'h1v1h-1Z'
+  })
+  x+=w+2
+ }
+ const flourish='<path d="M1 6h4V5h2V3h1V1h1v2h1v2h2v1h5v1h-5v1h-2v2H9v2H8v-2H7V8H5V7H1Z" fill="url(#gilt)"/><rect x="7" y="5" width="3" height="3" fill="#be3319"/>'
+ return '<h1 class="fleetHeading" aria-label="Equip the Fleet"><svg aria-hidden="true" shape-rendering="crispEdges" viewBox="0 0 '+(x+17)+' 15">'+
+ '<defs><linearGradient id="gilt" x1="0" x2="0" y2="1"><stop stop-color="#fffbe5"/><stop offset=".39" stop-color="#ffe890"/><stop offset=".4" stop-color="#ffc456"/><stop offset=".8" stop-color="#ffde75"/><stop offset="1" stop-color="#e68e38"/></linearGradient><path id="fleetType" d="'+path+'"/></defs>'+
+ '<use href="#fleetType" stroke="#100c1c" stroke-width="2" transform="translate(0 1)"/><use href="#fleetType" fill="#8d3617" transform="translate(0 1)"/><use href="#fleetType" fill="url(#gilt)"/>'+flourish+'<g transform="translate('+(x+17)+' 0) scale(-1 1)">'+flourish+'</g></svg></h1>'
+})()
+function upgrade(redraw=false,synthesisRoll=rand(),ascensionRoll=rand(),rollType=rand){
+ if(!redraw){xp-=needed();level++;p.hp=Math.min(p.maxHull,p.hp+2)}
+ const cards=[],actions=[]
+ function add(icon,title,rank,description,apply,kind='weapon'){
+  const special=kind==='synthesis'
+  const badge=kind==='ascension'?'Ascended':special?'Synthesis':kind==='system'?'Stat · Rank '+rank+'/10':rank>1?'Weapon · Rank '+rank+'/10':'New Weapon'
+  cards.push('<button class="'+kind+'">'+'<i></i>'.repeat(4)+'<small>'+badge+'</small>'+(kind==='ascension'?heraldry(icon):miniature(icon,special))+'<b>'+title+'</b><span>'+description+'</span><span class="shortcut">Press <kbd>'+(cards.length+1)+'</kbd></span></button>')
+  actions.push(()=>{apply();if(state!=='fusion')resume()})
+ }
+ const pool=weaponPool()
+ if(pinned>=0&&!pool.includes(pinned)&&!ranks[pinned])pinned=-1
+ const pairs=availableAscensions()
+ if(pairs.length&&ascensionRoll<.15){
+  const id=pairs[Math.floor(rand()*pairs.length)],a=ascensions[id]
+  add(id,a.name,null,parentNames(id)+'<em>Merge both weapons to free a slot.</em>'+a.text,()=>ascend(id),'ascension')
+ }
+ // Roll once per draft, regardless of how many recipes qualify.
+ const ready=warrants>0?equipped().filter(i=>i<weapons.length&&eligible(i)):[]
+ if(ready.length&&synthesisRoll<.25){
+  const i=ready.includes(pinned)?pinned:ready[Math.floor(rand()*ready.length)]
+  add(i,recipes[i][0],null,weapons[i][0]+' · 1 warrant<br>'+recipes[i][3],()=>{
+   warrants--
+   synthesized[i]=true
+   if(pinned===i)pinned=-1
+   p.synthesisNotice=recipes[i][0]
+   p.synthesisUntil=t+4
+  },'synthesis')
+ }
+ const options=systems.filter(s=>systemRank(s)<10)
+ // Each ordinary slot rolls independently until one pool runs out.
+ while(cards.length<4&&(pool.length||options.length)){
+  if(pool.length&&(!options.length||rollType()>=.7)){
+   const i=pool.splice(pool.includes(pinned)?pool.indexOf(pinned):Math.floor(rand()*pool.length),1)[0]
+   const range=baseRanges[i]?' · Range '+Math.round(weaponRange(i)):''
+   add(i,weapons[i][0],ranks[i]+1,recipes[i][2]+range+'<br>'+weapons[i][1],()=>{ranks[i]++})
+   continue
+  }
+  const desired=pinned>=0&&level%2===0?systems[recipes[pinned][1]]:null
+  const s=options.splice(options.includes(desired)&&systemRank(desired)<synthesisSystemRank?options.indexOf(desired):Math.floor(rand()*options.length),1)[0]
+  const [title,key,,step,unit,detail]=s
+  add(weapons.length+systems.indexOf(s),title,systemRank(s)+1,'+'+step+unit+'<br>'+p[key]+unit+' → '+statValue(p[key]+step)+unit+(detail?'<br>'+detail:''),()=>improve(s),'system')
+ }
+ if(!cards.length){p.shield=p.maxShield;return}
+ const extra=p.rerolls?'<nav><button>'+(touchMode?'':'R · ')+'Redraw · '+p.rerolls+' left</button></nav>':''
+ if(p.rerolls)actions.push(()=>{p.rerolls--;upgrade(true)})
+ overlay('draft','<small>Royal Admiralty · Level '+level+' · Equipped '+equipped().length+'/'+weaponLimit+'</small>'+fleetHeading+'<div class="cards">'+cards.join('')+'</div>'+extra,actions)
+}
+onkeydown=e=>{
+ const k=e.key.toLowerCase()
+ if(k===' '&&state==='play')e.preventDefault()
+ if(e.repeat)return
+ if(k==='escape'&&state==='end')home()
+ else if(k==='p'||k==='escape')pause()
+ else if(state==='draft'&&'1234'.includes(k))panel.querySelectorAll('.cards button')[+k-1]?.click()
+ else if(state==='draft'&&k==='r')panel.querySelector('nav button')?.click()
+ else if(k==='enter'&&state==='cover'&&document.activeElement?.tagName!=='BUTTON')start()
+ else keys.add(k)
+}
+onkeyup=e=>keys.delete(e.key.toLowerCase())
+onblur=()=>{if(state==='play')pause()}
+// Independent pointer ownership keeps steering live while a second thumb turns.
+const touchMode=!!globalThis.matchMedia?.('(pointer: coarse), (any-pointer: coarse) and (max-width: 1100px)').matches
+let touchReset=()=>{},stickVector=null,strafeLock=false
+const flightKeys=new Set()
+if(touchMode){
+ const body=document.body,stick=document.querySelector('#stick'),knob=stick.firstElementChild
+ const portrait=matchMedia('(orientation: portrait)')
+ body.classList.add('touch')
+ const lock=document.querySelector('#strafe')
+ let pilot=null,bounds
+ function steer(e){
+  if(e.pointerId!==pilot)return
+  const dx=e.clientX-bounds.left-bounds.width/2,dy=e.clientY-bounds.top-bounds.height/2
+  const r=bounds.width*.32,scale=r/Math.max(r,Math.hypot(dx,dy))
+  knob.style.transform='translate('+dx*scale+'px,'+dy*scale+'px)'
+  stickVector={x:dx*scale*66/r,y:dy*scale*66/r}
+ }
+ function center(){pilot=null;stickVector=null;knob.style.transform=''}
+ stick.onpointerdown=e=>{
+  if(pilot!==null||state!=='play')return
+  pilot=e.pointerId;bounds=stick.getBoundingClientRect();stick.setPointerCapture(pilot);steer(e)
+ }
+ stick.onpointermove=steer
+ stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=e=>{if(pilot===e.pointerId)center()}
+ const buttons=[...document.querySelectorAll('[data-flight]')]
+ for(const b of buttons){
+  const key=b.dataset.flight
+  b.onpointerdown=e=>{
+   if(b.owner!=null||state!=='play')return
+   b.owner=e.pointerId;b.setPointerCapture(b.owner);flightKeys.add(key);b.classList.add('held')
+  }
+  b.onpointercancel=b.onpointerup=b.onlostpointercapture=e=>{
+   if(b.owner!==e.pointerId)return
+   b.owner=null;flightKeys.delete(key);b.classList.remove('held')
+  }
+ }
+ lock.onclick=()=>{strafeLock=!strafeLock;lock.setAttribute('aria-pressed',String(strafeLock))}
+ document.querySelector('#pause').onclick=()=>{if(state==='play')pause()}
+ touchReset=mode=>{
+  center();flightKeys.clear()
+  for(const b of buttons){b.owner=null;b.classList.remove('held')}
+  if(mode==='cover'||mode==='end'){strafeLock=false;lock.setAttribute('aria-pressed','false')}
+  body.dataset.mode=mode
+ }
+ const full=document.querySelector('#fullscreen')
+ if(document.fullscreenEnabled){
+  full.hidden=false
+  full.onclick=async()=>{
+   try{
+    if(document.fullscreenElement)await document.exitFullscreen()
+    else await document.documentElement.requestFullscreen()
+   }catch{full.textContent='Fullscreen unavailable';full.disabled=true}
+  }
+  document.addEventListener('fullscreenchange',()=>{full.textContent=document.fullscreenElement?'Exit Fullscreen':'Fullscreen'})
+ }
+ function suspendFlight(){if(state==='play')pause()}
+ portrait.addEventListener('change',()=>{if(portrait.matches)suspendFlight()})
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)suspendFlight()})
+}
+function pointer(e){
+ const b=canvas.getBoundingClientRect()
+ target={x:((e.clientX-b.left)*960/b.width-480)/zoom,y:((e.clientY-b.top)*540/b.height-270)/zoom}
+}
+canvas.onpointerdown=e=>{if(touchMode&&e.pointerType==='touch')return;canvas.setPointerCapture(e.pointerId);pointer(e)}
+canvas.onpointermove=e=>{if(target)pointer(e)}
+canvas.onpointerup=canvas.onpointercancel=()=>target=null
+function enemy(type){
+ const a=rand()*Math.PI*2, big=type===3
+ const e=big?{x:480,y:-50}:polar({x:480,y:270},a,Math.min(500/Math.abs(Math.cos(a)),290/Math.abs(Math.sin(a))))
+ e.faction=big?1:type
+ e.type=type;e.r=[9,10,14,46][type];e.hp=big?12000:[11,22,42][type]*(1+t/185)*(1+7*p.cycle)
+ e.timer=.9+rand()*.65;e.a=a;foes.push(e);return e
+}
+// Odd and even wings peel in opposite directions. Keep the assigned course
+// across save/load, even when a rival temporarily becomes the target.
+function flightPlan(e,index,wing){
+ const k=e.type
+ e.ram=k===0&&!e.special&&index%5===0
+ e.spin=wing
+ e.range=(e.special?[237,254,311]:[184,228,275])[k]+(index%3-1)*24
+ e.passTime=0
+}
+function flyBy(e,victim,velocity,dt){
+ const k=e.type,dx=e.x-victim.x,dy=e.y-victim.y
+ const d=Math.hypot(dx,dy)||1
+ const nx=dx/d,ny=dy/d
+ const vx=victim===p?velocity.x:0,vy=victim===p?velocity.y:0
+ e.passTime+=dt
+ if(p.clearing&&dist(e,p)>550){
+  e.a=angle(e,p)
+  Object.assign(e,polar(e,e.a,dt*440))
+  e.committed=false;e.passTime=0
+  return
+ }
+ if(e.ram){
+  if(p.clearing&&e.committed&&Math.cos(e.dive-angle(e,victim))<0){
+   e.committed=false;e.passTime=0
+  }
+  // Aim across the course, then commit. A missed pass continues out of battle.
+  if(!e.committed){
+   const lead=Math.min(.78,d/390)
+   e.a=Math.atan2(vy*lead-dy,vx*lead-dx)
+   if(d<145||e.passTime>2.4){e.committed=true;e.dive=e.a}
+  }else e.a=e.dive
+  Object.assign(e,polar(e,e.a,dt*305))
+  return
+ }
+ // Patrols leave on a fixed outward course so new waves have space to engage.
+ if(!p.clearing&&e.passTime>8+(e.range%7)*.48){
+  e.exitAngle??=Math.atan2(dy,dx)+e.spin*.52
+  e.a=e.exitAngle
+  Object.assign(e,polar(e,e.a,dt*365))
+  return
+ }
+ // Blend the target's motion with inward/outward thrust and lateral thrust.
+ // A speed cap lets the player shake a formation by turning hard.
+ const radial=clamp((e.range-d)*2.35,-209,235)
+ const orbit=e.spin*[174,150,128][k]*clamp(1.25-d/1200,.63,1)
+ let x=vx+nx*radial-ny*orbit,y=vy+ny*radial+nx*orbit
+ for(const ally of foes){
+  if(ally===e||ally.faction!==e.faction||ally.hp<=0)continue
+  const ax=e.x-ally.x,ay=e.y-ally.y
+  if(Math.abs(ax)>60||Math.abs(ay)>60)continue
+  const gap=Math.hypot(ax,ay)
+  if(gap>0&&gap<56){
+   const repel=(56-gap)*3.8/gap
+   x+=ax*repel;y+=ay*repel
+  }
+ }
+ // Steer around visible fire ahead. Rammers have already committed to a line.
+ for(const f of fx){
+  if(!f.burn&&!f.wake)continue
+  const ax=e.x-f.x,ay=e.y-f.y,margin=f.r+e.r+55
+  if(Math.abs(ax)>margin||Math.abs(ay)>margin)continue
+  const gap=Math.hypot(ax,ay)||1
+  if(gap>=margin)continue
+  const closing=(ax*x+ay*y)/gap
+  if(closing>=0&&gap>f.r+e.r)continue
+  const push=Math.min(350,(margin-gap)*6)
+  x+=push*ax/gap;y+=push*ay/gap
+ }
+ const v=Math.min(1,[408,391,371][k]/(Math.hypot(x,y)||1))
+ const response=1-Math.exp(-7*dt)
+ e.vx=(e.vx||0)*(1-response)+x*v*response
+ e.vy=(e.vy||0)*(1-response)+y*v*response
+ e.x+=e.vx*dt;e.y+=e.vy*dt
+ e.a=angle(e,victim)
+}
+// Slots are expressed across and behind the leading ship.
+function sendWave(){
+ const k=phase<3?phase:[0,1,2,0,2,1,0,1,2,0][mixedWave++%10]
+ const special=p.cycle>0||t-entered>=10 && (!specialistSeen||wave%2===0)
+ if(special && !specialistSeen){
+  specialistSeen=true
+  if(phase<3)announce(['SPITTER   ·   Forked wings fire twin bolts','REPEATER   ·   The ring drone fires in all directions','LANCER   ·   Watch the fast shot from the lead ship'][k])
+ }
+ const side=wave%3===0?0:(wave*3+2*Math.floor(wave/4))%4
+ const vertical=side%2===0, sign=side<2?1:-1
+ const count=[5+2*Math.floor(Math.min(t,480)/120),t<200?6:8,t<160?3:5][k]
+ const width=k===1?count/2:count
+ const lane=vertical?p.x+rand()*480-240:p.y+rand()*320-230
+ for(let i=0;i<count;i++){
+  const e=enemy(k),slot=i%width-(width-1)/2
+  if(special && i===Math.floor(count/2)){
+   e.special=true;e.r+=4;e.hp*=1.6
+  }
+  flightPlan(e,i,(i+wave)%2?1:-1)
+  const across=slot*[32,46,58][k]
+  const back=[(1-Math.cos(slot*.5))*-32,Math.floor(i/width)*44,Math.abs(slot)*46][k]
+  e.x=vertical?lane+across:p.x-sign*(halfViewX+55+back)
+  e.y=vertical?p.y-sign*(halfViewY+65+back):lane+across
+  e.dx=vertical?0:sign;e.dy=vertical?sign:0
+  e.formation=(vertical?1.65:2.7)+(k===0?0:.85)
+  e.timer=e.formation-.87+(k===1?i%width*.11:0)
+  if(!k&&!e.special)e.timer+=1.2+i*.24
+ }
+ wave++
+ spawn=count*(.285/pressure()+.038)*(boss?2.5:1)
+ if(phase===2)spawn*=1.35
+}
+// Guards and guided ordnance share the stable enemy IDs used in voyage saves.
+function enemyId(e){
+ if(!e.guardId)e.guardId=p.guardSerial=(p.guardSerial||0)+1
+ return e.guardId
+}
+function steerRocket(s,dt){
+ let lock=s.targetId&&foes.find(e=>e.guardId===s.targetId&&e.hp>0)
+ if(!lock){
+  // Launch fans prefer their initial heading. A lost lock can turn through 360°.
+  let best=Infinity
+  for(const e of foes){
+   if(e.hp<=0)continue
+   const penalty=!s.targetId&&Math.cos(angle(s,e)-s.bearing)<=.35?3000:0
+   const score=dist(s,e)+penalty
+   if(score<best){best=score;lock=e}
+  }
+  if(!lock)return
+  s.targetId=enemyId(lock)
+ }
+ const da=angle(s,lock)-s.a
+ // Tighten the turn at short range so fast rockets cannot orbit their new prey.
+ const turn=Math.max(10,2.2*s.v/Math.max(12,dist(s,lock)))*dt
+ s.a+=clamp(Math.atan2(Math.sin(da),Math.cos(da)),-turn,turn)
+}
+function shoot(from,a,v,dmg,color,life,extra={}){
+ const shot={x:from.x,y:from.y,a,v,dmg,color,life,...extra}
+ if(!shot.bad){
+  shot.ascended=synthesized[shot.seek?2:shot.shard?4:0]
+  if(shot.seek)shot.trail=[]
+  if(shot.pierce)effect(from,shot.ascended?31:19,gold,.14,{flash:true,ascended:shot.ascended})
+ }
+ shots.push(shot)
+}
+function effect(q,r,color,life=.3,extra={}){fx.push({x:q.x,y:q.y,r,color,life,max:life,...extra})}
+function hit(d){
+ if(p.ifr>0)return
+ d*=(1-p.armor/100)*(1+.75*p.cycle)
+ p.hp-=Math.max(0,d-p.shield);p.shield=Math.max(0,p.shield-d);p.ifr=.48
+ effect(p,35,red)
+}
+function shieldPost(i){
+ return {...polar(p,p.bank-Math.PI/2+(i-1)*.48,74),bank:p.bank}
+}
+function guard(i){
+ if(p.ascension===WALL)return wallPost(i)
+ const a=p.orbit+Math.PI*2*i/ranks[3]
+ return {...polar(p,a,76),bank:a+Math.PI}
+}
+function visibleToGuard(e){
+ const y=(e.y-p.y)*zoom+270
+ return e.hp>0&&Math.abs(e.x-p.x)<halfViewX&&y>44&&y<505
+}
+function flyGuards(dt){
+ if(!ranks[3])return
+ const wing=p.guards??=[],speed=590*attackRate()
+ const host=p.ascension===HOST,wall=p.ascension===WALL
+ if(host&&p.charge>=8){
+  p.charge=0
+  p.divine.rally=t+1.4
+  for(const g of wing)if(g)g.rallied=false
+ }
+ const rally=host&&p.divine.rally>t
+ for(let i=0;i<ranks[3];i++){
+  const g=wing[i]??={...guard(i),state:'ready',readyAt:0}
+  const surge=rally&&!g.rallied
+  if(g.state==='ready'&&t>=g.readyAt&&(surge||t>=(p.nextLaunch||0))&&(!wall||t>=p.divine.ram)){
+   let best=null,distance=Infinity
+   for(const e of foes){
+    if(!visibleToGuard(e))continue
+    const assigned=e.guardId&&wing.some(other=>other.targetId===e.guardId)
+    if(assigned&&e!==boss&&!surge)continue
+    const score=dist(g,e)+(assigned?3000:0)-(wall&&e===boss?2000:0)
+    if(score<distance){best=e;distance=score}
+   }
+   if(best){
+    g.targetId=enemyId(best);g.state='out'
+    if(host){
+     g.rallied=surge
+     guidedFan(g,angle(g,best),surge?5:3,.22,26,HOST)
+     ascendedSound(g.x-p.x)
+    }
+    if(wall)p.divine.ram=t+1.25/attackRate()
+    p.nextLaunch=t+.06/attackRate()
+   }
+  }
+  const victim=g.state==='out'&&foes.find(e=>e.guardId===g.targetId)
+  if(g.state==='out'&&(!victim||!visibleToGuard(victim))){
+   g.state='return';delete g.targetId
+  }
+  const dest=g.state==='ready'?guard(i):g.state==='return'?p:victim
+  const d=dist(g,dest),a=angle(g,dest),step=speed*dt
+  Object.assign(g,polar(g,a,Math.min(d,step)))
+  g.bank=g.state==='ready'&&d<=step?dest.bank:a+Math.PI/2
+  if(g.state==='out'&&d<=step+victim.r+6){
+   victim.hp-=weaponDamage(wall?360:host?68:44)
+   effect(g,24,gold,.22,{flash:true,ascended:synthesized[3]})
+   if(!fused(3))globalThis.PilgrimMusic?.fire(3,synthesized[3],g.x-p.x)
+   g.state='return';g.ward=synthesized[3];delete g.targetId
+  }else if(g.state==='return'&&d<=step+12){
+   g.ward=false;g.state='ready';g.readyAt=t+.22/attackRate()
+  }
+ }
+ if(wall)wallVolley(dt)
+}
+// Relics and their combat-clock deadlines travel with the voyage save.
+const relics={
+ hull:  ['Hull Repair',     '#ff9184',20,'00100/00100/11111/00100/00100'],
+ shield:['Shield Recharge',  '#75cbff',20,'11111/10101/10101/01110/00100'],
+ haste: ['Flight Speed +75%',      '#71f5cd',15,'10010/01001/01001/01001/10010'],
+ might: ['Damage ×2',       '#ffa747',15,'00011/00111/10110/01000/10100'],
+ volley:['Fire Rate ×2',    '#ffe272',15,'01010/11111/01010/01010/01010'],
+ emp:   ['EMP',             '#a4faff',11,'00101/01010/11111/01010/10100'],
+ vacuum:['Grand Recall',    '#ea94ff', 4,'11011/11011/11011/10001/01110']
+}
+const empRange=1300
+function nextRelic(){return t+70+40*rand()}
+function chooseRelic(roll=100*rand()){
+ for(const [key,data] of Object.entries(relics))if((roll-=data[2])<0)return key
+ return 'vacuum'
+}
+function dropRelic(e){
+ if(t<p.dropAt||e===boss||e.rivalKill)return
+ const kind=chooseRelic()
+ p.loot.push({x:e.x,y:e.y,kind})
+ p.dropAt=nextRelic()
+ effect(e,60,relics[kind][1],.6)
+}
+function active(kind){return p.buffs[kind]>t}
+function attackRate(){return (1+p.speed/100)*(active('volley')?2:1)}
+function collectXP(n){
+ xp+=n
+ if(synthesized[2])p.charge=Math.min(8,p.charge+n)
+}
+function takeRelic(kind){
+ if(kind==='hull')p.hp=Math.min(p.maxHull,p.hp+Math.ceil(p.maxHull*.5))
+ else if(kind==='shield')p.shield=p.maxShield
+ else if(kind!=='vacuum'){
+  p.buffs[kind]=t+10
+  if(kind==='emp'){
+   for(const e of foes)if(dist(e,p)<=empRange)e.frozenUntil=t+10
+   effect(p,empRange,blue,.85,{pulse:true})
+  }
+ }
+ effect(p,95,relics[kind][1],.48)
+}
+function beginRecall(source){
+ const items=[...gems,...p.loot.filter(g=>g!==source)]
+ p.recall=items.map((g,i)=>({
+  x:g.x,y:g.y,kind:g.kind,start:t,
+  duration:.54+.82*Math.min(1,dist(p,g)/1100)+.34*((i*.618)%1),
+  bend:.74+.56*Math.sin(i*2.4)
+ }))
+ p.pickup='Grand Recall  ·  '+gems.length+' XP  ·  '+countText(items.length-gems.length,'other relic')
+ p.pickupUntil=t+2.6
+ gems=[];p.loot=[]
+ takeRelic('vacuum')
+}
+// Keep the start fixed in space and the end on the moving flagship.
+// Distant loot crosses the offscreen part quickly, then curls into the hull.
+function recallPoint(g,time){
+ const u=clamp((time-g.start)/g.duration,0,1)
+ const d=dist(g,p),remaining=(1-u*u)/(1+Math.max(0,d/720-1)*Math.min(1,3*u))
+ return polar(p,angle(p,g)+g.bend*u*u,d*remaining)
+}
+function advanceRecall(finish=false){
+ if(!p.recall)return
+ p.recall=p.recall.filter(g=>{
+  if(!finish&&t-g.start<g.duration)return true
+  if(g.kind)takeRelic(g.kind)
+  else collectXP(1)
+  return false
+ })
+ if(!p.recall.length){
+  delete p.recall
+  effect(p,85,relics.vacuum[1],.35,{flash:true,ascended:true})
+ }
+}
+function paintRecall(){
+ if(!p.recall)return
+ const violet=relics.vacuum[1]
+ for(let i=0;i<3;i++){
+  const a=i*Math.PI*2/3+t*5
+  for(let j=1;j<=10;j++){
+   line(polar(p,a-j*.13,52+j*3),polar(p,a-(j-1)*.13,49+j*3),violet+'ab',4-j*.32)
+  }
+  flare(polar(p,a,52),9,ivory)
+ }
+ for(const g of p.recall){
+  const q=recallPoint(g,t)
+  if(Math.abs(q.x-p.x)>halfViewX+90||Math.abs(q.y-p.y)>halfViewY+90)continue
+  const color=g.kind?relics[g.kind][1]:green
+  let head=q
+  for(let j=1;j<=4;j++){
+   const tail=recallPoint(g,t-.024*j)
+   line(head,tail,color+['be','85','50','28'][j-1],(g.kind?3:1)+(5-j))
+   head=tail
+  }
+  if(g.kind)paintRelic({...q,kind:g.kind},true)
+  else paintGem(q)
+ }
+}
+function collectRelics(){
+ if(!p.loot.length)return
+ const source=p.loot.find(g=>g.kind==='vacuum'&&dist(p,g)<40)
+ if(source){beginRecall(source);return}
+ p.loot=p.loot.filter(g=>{
+  if(dist(p,g)>=40)return true
+  takeRelic(g.kind)
+  p.pickup=relics[g.kind][0]+'  ·  '+(g.kind==='hull'?'Restore up to 50% of maximum hull':g.kind==='shield'?'Shields fully restored':g.kind==='emp'?'Nearby enemies frozen for 10 s':'10 s')
+  p.pickupUntil=t+2.4
+  return false
+ })
+}
+function paintGem(g){
+ c.save();c.translate(g.x,g.y);c.scale(1.25,1.25)
+ c.beginPath();c.moveTo(0,-8);c.lineTo(5,0);c.lineTo(0,8);c.lineTo(-5,0);c.closePath()
+ c.strokeStyle='#001e23';c.lineWidth=3;c.stroke();c.fillStyle='#00bf78';c.fill()
+ c.beginPath();c.moveTo(0,-8);c.lineTo(-5,0);c.lineTo(0,5);c.fillStyle='#acffcc';c.fill()
+ line({x:-4,y:0},{x:4,y:0},green,2);c.restore()
+}
+function paintRelic(g,inFlight=false){
+ const [name,color,,icon]=relics[g.kind]
+ const r=27+2*Math.sin(4*t)
+ ring(g,r+5,color+'38',true)
+ ring(g,r,'#100f21',true);ring(g,r,color);ring(g,r-5,gold)
+ for(const [y,row] of icon.split('/').entries())for(let x=0;x<5;x++){
+  if(row[x]==='1')box(g.x+5*x-12,g.y+5*y-12,5,5,color)
+ }
+ if(inFlight)return
+ const width=12*name.length+20
+ box(g.x-width/2,g.y-63,width,25,'#05091de6')
+ label(name,g.x,g.y-44,20,color)
+}
+function relicHUD(){
+ let y=103
+ for(const key of ['haste','might','volley','emp']){
+  if(!active(key))continue
+  const [name,color]=relics[key],left=p.buffs[key]-t
+  box(768,y,180,24,'#030a19e8')
+  label(name,778,y+16,13,color,'left')
+  label(Math.ceil(left)+' s',939,y+16,13,ivory,'right')
+  box(768,y+22,18*left,2,color)
+  y+=27
+ }
+ if(p.pickupUntil>t){
+  box(270,466,420,27,'#05091de6')
+  label(p.pickup,480,484,14,ivory)
+ }
+}
+// A ten-second blessing applies on impact, including fire already on the field.
+function baseDamage(base){return base*(1+p.power/100)}
+function empowered(damage){return active('might')?2*damage:damage}
+function weaponDamage(base){return empowered(baseDamage(base))}
+function covers(i,dir){
+ const cosine=Math.cos(dir-(p.bank-Math.PI/2))
+ return [Math.abs(cosine)<=Math.sin(35*Math.PI/180),cosine>=Math.cos(25*Math.PI/180),
+  Math.abs(cosine)<=Math.SQRT1_2,true,true,cosine<=-Math.cos(65*Math.PI/180)][i]
+}
+const lanceArc=14*Math.PI/180
+function startLance(a,rank){
+ const offset=Math.atan2(Math.sin(a-p.bank+Math.PI/2),Math.cos(a-p.bank+Math.PI/2))
+ let sign=p.lanceSide===1?-1:1
+ if(Math.abs(offset+sign*lanceArc)>25*Math.PI/180)sign=-sign
+ p.lanceSide=sign
+ if(fused(1))p.divine.sweeps++
+ p.beamId=(p.beamId||0)+1
+ const f={x:p.x,y:p.y,beam:a,from:a,turn:sign*lanceArc,id:p.beamId,rank,
+  life:.34,max:.34,r:weaponRange(1)-37,ascended:synthesized[1],
+  divine:fused(1)?p.ascension:null,cross:p.ascension===HAND&&p.divine.sweeps%3===0}
+ fx.push(f)
+ sweepLance(f,0)
+}
+function sweepLance(f,u){
+ const lanceRange=f.r+37
+ const end=f.from+f.turn*u,prev=f.beam
+ // Sample the swept arc finely enough to catch small ships at maximum range.
+ const steps=Math.max(1,Math.ceil(Math.abs(end-prev)/.012))
+ for(let j=1;j<=steps;j++){
+  f.beam=prev+(end-prev)*j/steps
+  let closest=lanceRange
+  function trace(origin,a,reach,damage,primary){
+   for(const e of foes){
+    if(e.hp<=0||e.lanceHit===f.id||e.previousLanceHit===f.id)continue
+    const b=angle(origin,e)-a,d=dist(origin,e)
+    if(d>reach||Math.cos(b)<=0||Math.abs(Math.sin(b)*d)>=e.r+9)continue
+    if(primary)closest=Math.min(closest,d)
+    // At double fire rate with a relic active, two sweeps can overlap.
+    e.previousLanceHit=e.lanceHit;e.lanceHit=f.id
+    const power=p.ascension===SERAPH&&p.divine.chargeUntil>t?1.65:1
+    e.hp-=weaponDamage(damage*ascendedAttack(1)*power)
+    if(f.cross)sunCross(e)
+   }
+  }
+  trace(p,f.beam,lanceRange,85+50*f.rank,true)
+  if(f.ascended&&!f.fork&&closest<lanceRange)f.fork=closest
+  if(f.fork)for(const side of [-1,1])trace(polar(p,f.beam,f.fork),f.beam+side*.43,lanceRange-f.fork,40*f.rank,false)
+ }
+ Object.assign(f,polar(p,f.beam,37))
+}
+function bellStrike(e,rank){
+ e.hp-=weaponDamage(ascendedAttack(4)*Math.round(16+30*(rank-1)/(maxWeaponRank-1)))
+ if(e.type===3||e.hp<=0)return
+ e.stun=.57+.04*rank
+ e.pushAngle=angle(p,e)
+ e.impulse=160+14*rank
+ e.vx=e.vy=0
+}
+function recoil(e,dt){
+ const duration=Math.min(e.stun,dt)
+ const decay=Math.exp(-8*duration)
+ Object.assign(e,polar(e,e.pushAngle,e.impulse*(1-decay)/8))
+ e.impulse*=decay
+ e.stun-=duration
+}
+function fire(dt){
+ for(let j=0;j<3;j++)p.screen[j]-=dt
+ for(const f of fx)if(f.turn!==undefined)sweepLance(f,Math.min(1,1-(f.life-dt)/f.max))
+ ranks.forEach((r,i)=>{
+  if(!r||i===3)return
+  const divine=fused(i)?p.ascension:null,mult=ascendedAttack(i)
+  const bonus=i===2&&divine!==HOST&&synthesized[2]&&p.charge>=8
+  cool[i]=cool[i]>0?cool[i]-dt*attackRate():0
+  if(!bonus&&cool[i]>0)return
+  const progress=(r-1)/(maxWeaponRank-1)
+  const radius=areaRadius((125+100*progress)*(divine===SERAPH?1.44:1))
+  const reach=i===4?radius:weaponRange(i)
+  const candidates=foes.filter(e=>e.hp>0&&dist(e,p)<=reach&&covers(i,angle(p,e)))
+  const toll=i===4&&((divine===LAKE&&fx.some(f=>f.burn))||(divine===SERAPH&&foes.some(e=>dist(e,p)<weaponRange(1))))
+  if(!toll&&!candidates.length&&!(i===4&&shots.some(s=>s.bad&&dist(s,p)<radius*.7)))return
+  candidates.sort((a,b)=>dist(a,p)-dist(b,p))
+  const near=candidates[0],a=near?angle(p,near):0
+  if(divine!=null)ascendedSound()
+  else if(i!==5)globalThis.PilgrimMusic?.fire(i,synthesized[i])
+  if(bonus)p.charge=0
+  else cool[i]+=[.185-.095*progress,1.345-.60*progress,1.55,0,3.84-1.3*progress,1.2][i]
+  if(i===0){
+   const shell=(dir,damage)=>{
+    const muzzle=polar(p,dir,22)
+    shoot(muzzle,dir,820,baseDamage(damage*mult),gold,(reach-22)/820,{pierce:new Set(),divine})
+   }
+   for(const side of [0,Math.PI]){
+    const dir=p.bank+side
+    const targetShip=candidates.find(e=>Math.cos(angle(p,e)-dir)>0)
+    if(targetShip)shell(angle(p,targetShip),17+5*r)
+   }
+   if(synthesized[i]&&++p.salvos%3===0)for(const side of [0,Math.PI]){
+    const dir=p.bank+side,targetShip=candidates.find(e=>Math.cos(angle(p,e)-dir)>0)
+    const aim=targetShip?angle(p,targetShip)-dir:0
+    const center=dir+clamp(Math.atan2(Math.sin(aim),Math.cos(aim)),-.43,.43)
+    for(const spread of [-.18,0,.18])shell(center+spread,50)
+   }
+  }
+  if(i===1)startLance(a,r)
+  if(i===2)for(let n=0;n<=r;n++){
+   const q=candidates[n%candidates.length],dir=angle(p,q)
+   shoot(p,dir+(n-r/2)*.12,bonus?620:430,baseDamage((30+r*2)*mult),'#ff9544',2.2*(1+p.reach/100),{seek:true,bearing:dir,targetId:enemyId(q),divine,split:divine===DELUGE?.24:null})
+  }
+  if(i===4){
+   effect(p,radius,gold,.65,{bell:true,ascended:synthesized[4]})
+   const caught=shots.filter(s=>s.bad&&dist(p,s)<=radius)
+   shots=shots.filter(s=>!s.bad||dist(p,s)>radius)
+   if(synthesized[i])for(const s of caught.slice(0,16))shoot(s,s.a+Math.PI,460,baseDamage(24),gold,1.6*(1+p.reach/100),{shard:true})
+   for(const e of candidates)bellStrike(e,r)
+   if(divine===SERAPH)unfoldWings(caught.length)
+   if(divine===LAKE)purge()
+  }
+  if(i===5){
+   const flight=dist(p,near)/540
+   const stern=p.bank+Math.PI/2,offset=a-stern
+   const center=clamp(Math.atan2(Math.sin(offset),Math.cos(offset)),-.65,.65)
+   const fan=synthesized[5]?[stern+center,stern+center-.48,stern+center+.48]:[a]
+   fan.forEach((dir,n)=>shots.push({x:p.x,y:p.y,a:dir,v:540,canister:true,life:flight+fuseTime,
+    divine,burn:baseDamage((66+25*r)*mult)*(n?.55:1),ascended:synthesized[5]}))
+  }
+ })
+}
+function chooseTarget(e){
+ // The fortress guards the corridor. Mobile units attack the closest threat.
+ if(phase<3||e.type===3)return p
+ let best=p,range=dist(e,p)
+ for(const other of foes){
+  if(other.faction===e.faction||other.hp<=0)continue
+  const d=dist(e,other)
+  if(d<range){best=other;range=d}
+ }
+ return best
+}
+function rivalHit(e,damage){
+ if(e.hp<=0)return
+ e.hp-=damage
+ if(e.hp<=0)e.rivalKill=true
+}
+// Apply a bounded acceleration toward the requested velocity. Account for
+// reaching that velocity partway through a frame, including a full stop.
+function helm(dt){
+ const held=(a,b)=>+(keys.has(a)||keys.has(b))
+ let x=held('d','arrowright')-held('a','arrowleft'),y=held('s','arrowdown')-held('w','arrowup')
+ const aim=stickVector||target
+ if(aim){x=aim.x;y=aim.y}
+ const length=Math.hypot(x,y)
+ const brake=keys.has(' ')||flightKeys.has('brake')
+ const steering=!brake&&length>(aim?6:0)
+ const top=(215+(p.thrust||0))*(active('haste')?1.75:1)
+ const speed=steering?top*(aim?Math.min(1,(length-6)/60):1):0
+ const dx=x*speed/(length||1)-p.vx,dy=y*speed/(length||1)-p.vy
+ const accel=top/(brake?.14:steering?.32:.55)
+ const duration=Math.hypot(dx,dy)/accel
+ const fraction=duration?Math.min(1,dt/duration):1
+ const span=dt-Math.min(dt,duration)*.5
+ const nextX=p.x+p.vx*dt+dx*fraction*span
+ const nextY=p.y+p.vy*dt+dy*fraction*span
+ p.x=clamp(nextX,-7300,8260)
+ p.y=clamp(nextY,270-(stage<6?gate()-46:finish+120),570)
+ p.vx=p.x===nextX?p.vx+dx*fraction:0
+ p.vy=p.y===nextY?p.vy+dy*fraction:0
+ const turn=Number(keys.has('e')||flightKeys.has('right'))-Number(keys.has('q')||flightKeys.has('left'))
+ if(turn)p.bank+=turn*dt*3.6
+ else if(!strafeLock&&!keys.has('shift')&&steering){
+  const diff=Math.atan2(x,-y)-p.bank
+  p.bank+=Math.atan2(Math.sin(diff),Math.cos(diff))*(1-Math.exp(-12*dt))
+ }
+ return {x:p.vx,y:p.vy}
+}
+const rocketRadius=ascended=>ascended?62:46
+function rocketBlast(q,primary,ascended,damage){
+ const r=areaRadius(rocketRadius(ascended))
+ for(const e of foes){
+  if(e!==primary&&e.hp>0&&dist(q,e)<r+e.r)e.hp-=damage*.4
+ }
+ effect(q,r,ascended?violet:amber,.28,{blast:true,ascended})
+}
+function tick(dt){
+ t+=dt;p.ifr-=dt
+ p.orbit+=dt*2.15*(1+p.speed/100)
+ if(p.hp>0)p.hp=Math.min(p.maxHull,p.hp+dt*p.hullRegen)
+ p.shield=Math.min(p.maxShield,p.shield+dt*(p.shieldRegen+(p.ifr<-4?1.6:0)))
+ const velocity=helm(dt)
+ navigation(dt)
+ if(state!=='play')return
+ if(p.order===1)flyFleet(dt)
+ advanceRecall()
+ collectRelics()
+ const keepRange=ranks[1]?Math.max(1250,weaponRange(1)+50):1250
+ if(!p.clearing&&(!boss||boss.hp>0))foes=foes.filter(e=>e===boss||e.frozenUntil>t||dist(e,p)<keepRange)
+ if(t>=6&&t-dt<6)announce(briefings[0])
+ fire(dt)
+ flyGuards(dt)
+ for(const e of foes){
+  if(e.hp<=0)continue
+  const victim=chooseTarget(e),a=angle(e,victim),d=dist(victim,e),k=e.type
+  const frozen=e.frozenUntil>t
+  if(!frozen)e.a=a
+  if(k!==3&&!e.spin)flightPlan(e,foes.indexOf(e),foes.indexOf(e)%2?1:-1)
+  const stunned=frozen||e.stun>0
+  if(frozen){
+   if(k===3)e.frozenTime=(e.frozenTime||0)+dt
+  }else if(stunned)recoil(e,dt)
+  else if(k===3){
+   const movementTime=t-(e.frozenTime||0)
+   e.y=270-gate()+155+60*Math.sin(movementTime*1.5)
+   e.x=480+295*Math.sin(movementTime*.85)
+   bombard(e,dt,velocity)
+  }
+  else if((e.formation-=dt)>0&&d>e.range+40&&d<1180){
+   const travel=dt*([185,152,142][k]+t*.04)
+   e.x+=travel*e.dx;e.y+=travel*e.dy
+   e.a=Math.atan2(e.dy,e.dx)
+  }else{
+   e.formation=0
+   flyBy(e,victim,velocity,dt)
+  }
+  if(!stunned&&!e.ram&&e.exitAngle===undefined&&(e.timer-=dt*(1+Math.min(1.5,.45*p.cycle)))<=0&&(k===3||d<600)){
+   e.timer=e.special?[2.4,3.6,2.6][k]:[3.3,2.7,3.4,.95][k]
+   const aim=k===1&&victim===p?angle(e,{x:p.x+velocity.x*.85,y:p.y+velocity.y*.85}):a
+   const launch=(dir,v,damage)=>shoot(e,dir,v*(1+Math.min(.75,.22*p.cycle)),damage,red,5,{bad:true,faction:e.faction})
+   hostileSound(k===3?globalThis.PilgrimFX?.bosses[stage]:e.special?['spit','repeater','lancer'][k]:['bolt','drone','cruiser'][k],e)
+   if(k===3)barrage(e,a,launch)
+   else if(e.special){
+    if(k===0){launch(a-.12,165,10);launch(a+.12,165,10)}
+    if(k===1)for(let n=0;n<10;n++)launch(a+n*Math.PI/5,130,9)
+    if(k===2)launch(a,325,19)
+   }else if(k===0)launch(a,218,10)
+   else{
+    for(let n=-(k-1);n<=k-1;n++)launch(aim+n*.19,185,11)
+   }
+  }
+  if(!stunned&&e.ram&&victim!==p&&dist(e,victim)<e.r+victim.r){
+   hostileSound('ram',e)
+   rivalHit(victim,28+t*.08);rivalHit(e,e.hp);continue
+  }
+  if(!stunned&&dist(p,e)<e.r+16){hit(k===3?34:19);if(e.ram){hostileSound('ram',e);e.hp=0}}
+  if(e.burningUntil>t)e.hp-=weaponDamage(150)*dt
+  if(synthesized[5]&&fx.some(f=>f.wake&&dist(e,f)<e.r+f.r))e.hp-=weaponDamage(145)*dt
+  for(const f of fx)if(f.burn&&dist(e,f)<e.r+f.r)e.hp-=empowered(f.burn)*dt
+ }
+ for(const s of shots){
+  const step=Math.min(s.life,dt)
+  s.life-=dt
+  if(s.canister){
+   const flight=Math.min(dt,Math.max(0,s.life+dt-fuseTime))
+   Object.assign(s,polar(s,s.a,s.v*flight))
+   if(s.life<=0){
+    if(s.divine===DELUGE)guidedFan(s,s.a,6,Math.PI/3,102,DELUGE)
+    if(s.divine==null)globalThis.PilgrimMusic?.fire(5,s.ascended,s.x-p.x)
+    effect(s,areaRadius(98),'#ff6126',2.8,{burn:s.burn,ascended:s.ascended})
+    effect(s,areaRadius(85),amber,.32,{flash:true,ascended:s.ascended})
+   }
+   continue
+  }
+  if(s.split!=null&&(s.split-=dt)<=0){
+   guidedFan(s,s.a,3,.33,48,DELUGE)
+   s.life=0;continue
+  }
+  if(s.trail&&(!s.trail.length||dist(s,s.trail.at(-1))>=5)){
+   s.trail.push({x:s.x,y:s.y})
+   if(s.trail.length>(s.ascended?16:9))s.trail.shift()
+  }
+  if(s.seek)steerRocket(s,step)
+  const startX=s.x,startY=s.y
+  Object.assign(s,polar(s,s.a,s.v*step))
+  if(s.bad){
+   if(synthesized[3]){
+    const escort=p.guards?.find(g=>g.ward&&dist(s,g)<17)
+    if(escort){escort.ward=false;effect(s,22,blue);s.life=0;continue}
+    const shield=p.screen.findIndex((v,i)=>v<=0&&dist(s,shieldPost(i))<17)
+    if(shield>=0){globalThis.PilgrimMusic?.fire(3,true,s.x-p.x);p.screen[shield]=2;effect(s,22,blue);s.life=0;continue}
+   }
+   if(interceptShot(s)){s.life=0;continue}
+   if(dist(s,p)<18){hit(s.dmg);s.life=0}
+   else if(phase===3)for(const e of foes){
+    if(e.faction===s.faction||e.hp<=0||Math.abs(e.x-s.x)>e.r+5)continue
+    if(dist(s,e)<e.r+5){
+     rivalHit(e,s.dmg);effect(s,10,red,.14);s.life=0;break
+    }
+   }
+  }
+  else for(const e of foes){
+   if(s.pierce?.has(e)||(s.seek&&e.hp<=0))continue
+   // Test the whole path so fast rounds cannot skip small targets.
+   const dx=s.x-startX,dy=s.y-startY
+   const u=clamp(((e.x-startX)*dx+(e.y-startY)*dy)/(dx*dx+dy*dy||1),0,1)
+   if(Math.hypot(e.x-startX-u*dx,e.y-startY-u*dy)>=e.r+5)continue
+   const damage=empowered(s.dmg)
+   e.hp-=damage
+   if(s.seek){
+    const impact={x:startX+u*dx,y:startY+u*dy}
+    rocketBlast(impact,e,s.ascended,damage)
+    if(s.divine===DELUGE){
+     rainFire(impact)
+     if(s.split!=null)guidedFan(impact,s.a,3,.52,48,DELUGE)
+    }
+   }
+   else effect(s,s.ascended?36:20,s.color,.23,{flash:true,ascended:s.ascended})
+   if(s.pierce)s.pierce.add(e)
+   else{s.life=0;break}
+  }
+ }
+ shots=shots.filter(s=>s.life>0)
+ fx=fx.filter(f=>(f.life-=dt)>0)
+ foes=foes.filter(e=>{
+  if(e.hp>0)return true
+  if(!e.rivalKill)kills++
+  effect(e,e.r*2,colors[e.type])
+  gems.push({x:e.x,y:e.y})
+  if(!boss||boss.hp>0)dropRelic(e)
+  return false
+ })
+ gems=gems.filter(g=>{
+  const dx=p.x-g.x,dy=p.y-g.y,d2=dx*dx+dy*dy
+  if(d2<22*22){collectXP(1);return false}
+  if(d2<p.radius*p.radius)Object.assign(g,polar(g,angle(g,p),(active('haste')?580:340)*dt))
+  return true
+ })
+ if(p.hp<=0&&p.reserve){
+  p.reserve=false;p.hp=30;p.ifr=3;announce('ROYAL RESERVE   ·   Emergency repairs complete')
+ }
+ if(p.hp<=0)return end(false)
+ // Resolve kills before a scheduled wave so none can spawn on the killing frame.
+ if(boss&&boss.hp<=0)defeatBoss()
+ if(p.clearing){
+  if(!foes.length)breach()
+ }else if(stage<sectors.length&&(spawn-=dt)<=0&&foes.length<120)sendWave()
+ if(stage===6&&dist(p,{x:480,y:270-finish})<95)return end(true)
+ if(!p.recall&&xp>=needed())upgrade()
+}
+// Low-resolution hulls and heraldry
+function box(x,y,w,h,color){c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),w,h)}
+function line(a,b,color,w=1){
+ c.strokeStyle=color;c.lineWidth=w;c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke()
+}
+function ring(q,r,color,fill=false){
+ c.beginPath();c.arc(q.x,q.y,r,0,Math.PI*2)
+ if(fill){c.fillStyle=color;c.fill()}else{c.strokeStyle=color;c.lineWidth=2;c.stroke()}
+}
+function label(str,x,y,size=14,color=gold,align='center'){
+ c.fillStyle=color;c.font='bold '+size+'px Georgia';c.textAlign=align;c.fillText(str,x,y)
+}
+const palette={a:'#273858',b:'#77849f',c:'#e4dfbb',d:gold,r:'#ad2032',e:blue}
+const hull=[
+ '      d','     cdc','     cac','    dcbcd','  d caaac d','  cdbdddbdc','  cacaaacac',' dcbcrrrcbcd',' bdbcrrrcbdb',
+ ' caccrrrccac','dcabdddddbacd','bcacbaaabcacb','acdbccbccbdca',' bdbbaaabbbdb',' caacd dcaac',' eee bbb eee','  e  eee  e','      e'
+]
+function ship(q,scale,time=t){
+ c.save();c.translate(Math.round(q.x),Math.round(q.y));c.rotate(q.bank||0);c.scale(scale,scale);c.translate(-.5,0)
+ for(let y=0;y<hull.length;y++)for(let x=0;x<hull[y].length;x++){
+  const color=palette[hull[y][x]]
+  if(color)box(x-6,y-9,1,1,color)
+ }
+ box(-1,-2,3,3,'#b51d28');box(0,-2,1,3,gold);box(-1,-1,3,1,gold)
+ box(0,9,1,Math.floor(2+Math.sin(time*35)*2),blue)
+ if(q===p){
+  // Armor rails, lit decks and a raised heraldic panel.
+  c.scale(.25,.25)
+  for(const side of [-1,1]){
+   c.save();c.translate(2,0);c.scale(side,1)
+   box(6,-18,3,37,'#162137');box(9,-15,1,32,gold)
+   box(14,-13,3,31,'#526176');box(14,-13,1,31,'#fff4ce')
+   for(let y=-16;y<=17;y+=4)box(6,y,2,2,'#ffb43a')
+   for(let y=-8;y<=13;y+=7){box(17,y,6,3,'#263044');box(18,y,5,1,gold)}
+   box(12,25,8,3,'#162137');box(13,29,6,4,'#eaffff')
+   c.restore()
+  }
+  box(1,-31,2,20,gold);box(-6,-10,16,16,gold);box(-5,-9,14,14,'#ae1224')
+  box(-3,-4,10,4,gold);box(0,-7,4,10,gold)
+  for(let i=-1;i<=1;i++)box(1+i*4,10,2,8,gold)
+ }
+ c.restore()
+}
+// Bilateral pixel plates, drawn from the centre seam to starboard.
+// 1 shadow, 2 armor, 3 bevel, 4 trim, 5 reactor, 6 ivory, 7 phase vents.
+const bossPlates=[
+ ['36132a 85203a d33935 ff9046 ff3816 fff0bd',[
+ '...............6','..............64','.............641','....6.......6441','....64.....6431','..4.641...64321','.3414321.44321','34214332144271','43212343232171','32112234321221','21111122133213','12356651123214','21235531112234','32111114233314','43422344321114','14334432111324','12444221133113','21222113431213','32262124312113','112411231.2173','61241631..213','4124131...23','31211....13','111.....13','51......3','5']],
+ ['19172f 403263 8065a3 e0c6ed 61faff fff5db',[
+ '.....44....44','....4334..4334','....3113..3773','....3113..3773','14414334..4334','43341331444331','32241331322324','31111321355124','25521221322124','11111221333124','333331112111114','4222343217777134','2111233211111124','1555122134343434','1565122133333334','1555122111111114','2111233217777134','422234321111114','33333111233124','11111221322124','25521221355124','31111321322124','32241331322324','43341331444331','14414334..4334','....1551..1551','....5555..1551','.....55....55']],
+ ['0b2434 10565b 26af94 e9a94a 7effd8 fff0ae',[
+ '6','4','4..........6','64.........4','434.......64','4234......44','32234....434','352214...424','2221114.4324','444411114224','323441143124','232341143124','145241432174','155214322174','156214321124','155214321124','145241432124','232344432124','323443321124','444432211234','122411113344','41443333444','1744444411','11411111','324.44..4','124.55..4','154.55..5','155.....5','.5']],
+ ['310f2b 711538 b92837 faab37 ff4832 fff6c7',[
+ '6......6','64....64......6','44..4.44.....64','43.44641....641','43434431...6431','44444321..64321','17771111.443121','44444441432121','32223224321221','21111113211331','11466411123441','32155312344124','43211123431224','34332344312134','13444333172134','41111111172134','64122213332134','42155134431224','12565144312124','42155133112124','641222111.2124','44111143..2124','334434421..124','21333321...124','2112221.....14','12.171......14','15.151.......4','5...5']],
+ ['131d36 334469 627ca3 a4cbe3 60e6ff f4faff',[
+ '4444','3323444','121122344','7..7112234','.....712234','....4..71234','...434..71234','..43234..7123','.4321234..7134','432151234..123','3211511234.7234','2113331123.7124','1155555114.7124','356666533444444','1155555114.7124','2113331123.7124','3211511234.7234','432151234..123','.4321234..7134','..43234..7123','...434..71234','....4..71234','.....712234','7..7112234','121122344','3323444','4444']],
+ ['221830 49324d 93616b fbc272 ff4238 fff7c3',[
+ '44','11..44','55..11...44','11..33...11','55..33...33','11..11...33','44..44...11','34.4334.4334','23.3223.3223','13.3113.3773','23.3223.3223.44','3444334443344334','4111111111111224','1321432143211554','2351122122111224','3565123113111114','2351122122111224','1321432143211554','4111111111111224','3444334443344334','23.3223.3223.44','13.3773.3773','23.3223.3223','34.4334.4334','44..11...11','11..55...55','55..55...55','55...5....5','.5']]
+]
+function flagship(e){
+ const [inks,rows]=bossPlates[stage],palette=['',...inks.split(' ').map(hex=>'#'+hex)]
+ const phase=bossPhase(e),pulse=Math.sin(t*(4+phase*2))
+ palette[7]=phase===1?palette[2]:pulse>0?'#ff5834':palette[4]
+ if(pulse>.8)palette[5]=palette[6]
+ const pixel=2*e.r/25
+ c.scale(pixel,pixel)
+ c.translate(-.5,-rows.length/2)
+ for(let y=0;y<rows.length;y++){
+  const row=rows[y]
+  for(let x=0;x<row.length;x++){
+   const ink=palette[row[x]]
+   if(!ink)continue
+   c.fillStyle=ink
+   c.fillRect(x,y,1.04,1.04)
+   if(x)c.fillRect(-x,y,1.04,1.04)
+  }
+ }
+}
+function hostile(e){
+ if(e.stun>0){
+  const center={x:e.x,y:e.y-e.r-6}
+  for(let j=0;j<3;j++){
+   const a=t*8+j*Math.PI*2/3
+   box(center.x+9*Math.cos(a)-1,center.y+3*Math.sin(a)-1,3,3,gold)
+  }
+ }
+ c.save();c.translate(e.x,e.y);c.rotate(e.a+Math.PI/2)
+ if(e.type===3){flagship(e);c.restore();return}
+ const k=e.type,col=colors[k]
+ c.scale(e.r/10,e.r/10)
+ for(const side of [-1,1]){
+  c.save();c.scale(side,1)
+  const shape=e.special?[
+   [[0,-9],[4,-4],[10,-12],[8,1],[12,6],[5,4],[0,10]],
+   [[0,-10],[7,-7],[10,0],[7,7],[0,10],[0,6],[5,3],[5,-3],[0,-6]],
+   [[0,-14],[3,-4],[8,2],[8,9],[4,6],[0,8]]
+  ][k]:[
+   [[0,-6],[3,-2],[11,-8],[8,3],[6,0],[3,6],[0,3]],
+   [[0,-10],[8,0],[3,7],[3,1],[0,4]],
+   [[0,-10],[2,2],[6,4],[10,-6],[9,6],[4,9],[0,6]]
+  ][k]
+  c.beginPath();for(const [x,y] of shape)c.lineTo(x,y)
+  c.fillStyle=['#af192c','#302450','#075249','#461938'][k];c.fill()
+  c.lineWidth=1;c.strokeStyle=k===2?gold:col;c.stroke()
+  if(e.ram)line({x:1,y:-3},{x:2,y:-13},ivory,1.7)
+  if(e.special)box(3,-2,2,5,gold)
+  c.restore()
+ }
+ box(-2,-2,4,4,col);box(-1,-1,2,2,'white');c.restore()
+}
+const stars=Array.from({length:430},()=>[rand()*960,rand()*540,rand()])
+const earth=document.createElement('canvas')
+earth.width=earth.height=512
+const ec=earth.getContext('2d')
+for(let y=-256;y<256;y++)for(let x=-256;x<256;x++){
+ const z=Math.sqrt(256**2-x*x-y*y)/256
+ if(!z)continue
+ const v=Math.sin(x*.037+Math.sin(y*.08))+Math.sin(y*.061+Math.sin(x*.04))+Math.sin((x+y)*.11)*.45+rand()*.26
+ const light=Math.max(.08,-x/300-y/520)
+ ec.fillStyle=z<.14?'#92ecff':z<.24?'#318ddd':v>1.45?'#477366':'#155997'
+ ec.fillRect(x+256,y+256,1,1)
+ if(Math.sin(v*3+y*.09)+rand()>1.47)ec.fillStyle='#dff5ff88'
+ else ec.fillStyle='transparent'
+ ec.fillRect(x+256,y+256,1,1)
+ ec.fillStyle='rgba(1,7,27,'+(1-light*.8)+')';ec.fillRect(x+256,y+256,1,1)
+}
+function clock(){return [Math.floor(t/60),Math.floor(t%60)].map(v=>String(v).padStart(2,'0')).join(':')}
+function drawDebris(q){
+ const {x,y,r}=q
+ if(r<9){box(x,y,r,Math.ceil(r*.54),'#636378');box(x,y,r,1,'#9f99a3');return}
+ c.save();c.translate(x,y);c.rotate(q.angle);c.scale(r/16,r/16)
+ if(q.scrap){
+  box(-14,-7,27,13,'#3b3034');box(-13,-8,19,3,'#ab704d')
+  box(-15,-5,30,2,'#857572');box(-7,-13,4,26,'#685657')
+  box(-5,-12,2,24,'#be9165');box(4,-7,6,14,'#525969')
+  for(let n=-1;n<=1;n++)box(5,4*n,4,2,'#262637')
+  box(-12,2,3,2,'#f3a05a')
+ }else{
+  c.beginPath()
+  for(let n=0;n<9;n++){
+   const a=n*Math.PI*2/9,radius=14+2.3*Math.sin(4*a+r)
+   c.lineTo(Math.cos(a)*radius,Math.sin(a)*radius)
+  }
+  c.closePath();c.fillStyle='#484659';c.fill();c.strokeStyle='#95877e';c.lineWidth=1.6;c.stroke()
+  c.beginPath();c.moveTo(-12,-6);c.lineTo(-4,-12);c.lineTo(9,-8);c.lineTo(2,-6);c.lineTo(-6,1)
+  c.fillStyle='#746e74';c.fill()
+  ring({x:4,y:3},5,'#2a293b',true);ring({x:-6,y:6},2,'#303043',true)
+ }
+ c.restore()
+}
+function corridor(){
+ nearbyDebris(halfViewX+50,halfViewY+50,drawDebris)
+ if(stage<6){
+  const returning=discoveries.includes(stage),dir=route[stage].side*(returning?-1:1)
+  for(let n=2;n<33;n++){
+   const q=branch(stage,n/33)
+   if(Math.abs(p.x-q.x)>halfViewX+20||Math.abs(p.y-q.y)>halfViewY+20)continue
+   const a=angle(q,branch(stage,(n+(returning?-1:1))/33))
+   const tip=polar(q,a,9)
+   for(const delta of [-.65,.65])line(tip,polar(q,a+Math.PI+delta,8),gold,2)
+   ring(q,15,'#e1bf573d')
+  }
+  const mouth=branch(stage,0)
+  if(!returning&&Math.abs(mouth.y-p.y)<295&&Math.abs(mouth.x-p.x)<400)
+   label((dir<0?'←  ':'')+'DISTANT SIGNAL'+(dir>0?'  →':''),mouth.x,mouth.y-26,17)
+ }
+ if(stage===6){
+  const q={x:480,y:270-finish}
+  ring(q,95,gold);ring(q,80,blue);label('EARTH',480,q.y,22)
+  return
+ }
+ const q=site(stage),gy=270-gate()
+ if(!discoveries.includes(stage)&&Math.abs(q.y-p.y)<halfViewY+90){
+  ring(q,53+4*Math.sin(t*3),gold);ring(q,38,gold);ship(q,2)
+  label('✦  SIGNAL',q.x,q.y+78,18)
+ }
+ line({x:-7300,y:gy},{x:8260,y:gy},red,5)
+ for(let i=-5;i<=5;i++)box(475+i*100,gy-7,10,14,gold)
+}
+function paintEscort(q,stranded=false){
+ c.save();c.translate(q.x,q.y);c.rotate(stranded?-.48:q.bank);c.scale(3,3)
+ for(const side of [-1,1]){
+  c.save();c.scale(side,1)
+  box(1,-2,4,6,'#24445c');box(3,-3,1,6,gold);box(4,0,1,3,ivory)
+  box(2,3,2,2,'#39758a')
+  if(!stranded)box(2,5,2,2+Math.round(Math.sin(t*25)),rescueColor)
+  c.restore()
+ }
+ box(-1,-7,2,12,gold);box(-2,-5,4,9,ivory);box(-2,-3,4,6,'#075562')
+ const light=stranded?gold:q.ready<=t?rescueColor:'#71909b'
+ box(-.5,-2,1,4,light);box(-1.5,-1,3,1,light)
+ c.restore()
+}
+function paintFleet(){
+ const q=distress()
+ if(q){
+  ring(q,rescueRadius,'#65ffe457');ring(q,35+80*(t%1),'#65ffe488')
+  paintEscort(q,true)
+  box(q.x-91,q.y-85,182,36,'#061628eb')
+  label('✚  RESCUE',q.x,q.y-59,24,rescueColor)
+ }
+ for(const e of p.escorts)paintEscort(e)
+}
+function radar(){
+ const d=270-p.y,goal=stage<6?gate():finish
+ const title=stage<6?sectors[stage][0]:'Earth orbit'
+ box(10,54,171,144,'#030a19e8')
+ label(title.toUpperCase(),95,71,12)
+ const base=stage<6?stage*leg:finish-leg
+ const scale=.0104
+ const plot=(x,v)=>({x:clamp(95+(x-480)*scale,16,174),y:clamp(168-(v-base)*scale,80,172)})
+ let prev=null
+ for(let v=base;v<=goal;v+=80){
+  const L=lanes(v),now=plot(L.x,v)
+  if(prev)line(prev,now,'#34313d',L.width*2*scale)
+  prev=now
+ }
+ if(stage<6){
+  const found=discoveries.includes(stage)
+  let last=null
+  for(let n=0;n<=60;n++){
+   const q=branch(stage,n/60),dot=plot(q.x,270-q.y)
+   if(last)line(last,dot,found?'#76634c':'#996b33',8)
+   last=dot
+  }
+  ring(last,4,found?'#8d897e':gold,true)
+ }
+ const gy=plot(480,goal).y
+ box(81,gy,28,3,stage===6?gold:red)
+ for(const g of p.loot){
+  const q=plot(g.x,270-g.y)
+  ring(q,4,'#17122a',true);ring(q,3,relics[g.kind][1],true)
+ }
+ if(p.order===1){
+  const q=distress()
+  box(10,199,171,26,'#030a19e8')
+  if(q){
+   const mark=plot(q.x,270-q.y)
+   box(mark.x-5,mark.y-1.5,10,3,rescueColor);box(mark.x-1.5,mark.y-5,3,10,rescueColor)
+   const arrow=['→','↘','↓','↙','←','↖','↑','↗'][(Math.round(angle(p,q)*4/Math.PI)+8)%8]
+   label('✚  RESCUE  '+arrow+'  '+Math.ceil(dist(p,q)),95,217,13,rescueColor)
+  }else label('ESCORTS READY  '+p.escorts.filter(e=>e.ready<=t).length+' / '+p.escorts.length,95,217,12,rescueColor)
+ }
+ const dot=plot(p.x,d)
+ ring(dot,4,'#11121f',true);ring(dot,3,'white',true)
+ const onBranch=stage<6&&branchFraction(stage,p.x)>.18&&clearance(p)>-450
+ const goalText=onBranch?(discoveries.includes(stage)?'RETURN TO PASSAGE':'SIGNAL  '+Math.ceil(dist(p,site(stage)))):'↑  '+Math.max(0,Math.ceil(goal-d))+'   ·   '+Math.min(stage+1,6)+'/6'
+ label(goalText,95,190,12,onBranch?gold:blue)
+ box(768,54,180,43,'#030a19e8')
+ label('EARTH   '+clamp(Math.floor(d*100/finish),0,100)+'%',858,71,13)
+ label(p.clearing?'Reinforcements cut off':stage===sectors.length?'Passage clear':'Hostile density  ×'+pressure().toFixed(1),858,89,12,'#ff947d')
+ if(!inside){
+  const center={x:lanes(d).x,y:p.y}
+  const spur=stage<6?branch(stage,branchFraction(stage,p.x)):center
+  const safe=dist(p,center)-lanes(d).width<dist(p,spur)-550?center:spur
+  const arrows=['→','↘','↓','↙','←','↖','↑','↗']
+  label('DEBRIS FIELD   ·   OPEN SPACE '+arrows[(Math.round(angle(p,safe)*4/Math.PI)+8)%8],480,112,16,'#ffad72')
+ }
+}
+// Decorative animation uses elapsed time only. No combat RNG or hit tests.
+const ivory='#fffbe0', amber='#ffb546', violet='#c18cff'
+function flare(q,r,color){
+ line({x:q.x-r,y:q.y},{x:q.x+r,y:q.y},color,1.5)
+ line({x:q.x,y:q.y-r*.72},{x:q.x,y:q.y+r*.72},color,1.5)
+ ring(q,r*.18,ivory,true)
+}
+function sparks(q,age,r,color,count){
+ if(sparseEffects&&state==='play')count=Math.ceil(count/2)
+ for(let n=0;n<count;n++){
+  const a=n*2.4+q.x*.017
+  const d=r*(.55+.45*Math.sin(n*41)**2)
+  line(polar(q,a,d*age),polar(q,a,d*(age+.22)),n%3?color:ivory,1.6)
+ }
+}
+function paintCanister(s,time){
+ const armed=s.life<=fuseTime
+ const u=armed?1-s.life/fuseTime:0
+ const q={x:s.x,y:s.y-6*Math.sin(u*Math.PI*2)}
+ const trim=s.ascended?violet:gold
+ if(armed){
+  ring(s,98,'#ffb65166')
+  ring(s,14+25*(1-u),trim)
+ }else{
+  line(s,polar(s,s.a,-38),'#ffa4485c',6)
+  line(s,polar(s,s.a,-24),amber,2)
+ }
+ c.save();c.translate(q.x,q.y);c.rotate(s.a+(armed?.25*Math.sin(u*Math.PI*2):0))
+ box(-11,-7,22,14,'#422144')
+ box(-10,-5,20,10,trim)
+ box(-6,-6,12,12,'#713026')
+ box(-4,-4,8,8,u>.65?ivory:amber)
+ for(const x of [-9,6])box(x,-8,3,16,ivory)
+ c.restore()
+ flare(polar(q,s.a+Math.PI,13),5+Math.sin(time*39)*2+u*7,trim)
+}
+function paintRound(s,time){
+ if(s.canister){paintCanister(s,time);return}
+ const bright=s.ascended,dir=s.a
+ if(s.seek){
+  const trail=s.trail||[]
+  const plume=s.divine===DELUGE?amber:s.divine===HOST?blue:bright?violet:'#ffab5a'
+  for(let j=1;j<trail.length;j++){
+   const f=j/trail.length
+   line(trail[j-1],trail[j],bright?'#9e6afa55':'#ff985346',f*8)
+   line(trail[j-1],trail[j],s.divine!=null?plume:bright?'#dcbcffbb':'#ffc57eaa',f*2.5)
+   if(bright&&j%4===0)box(trail[j].x,trail[j].y,2,2,blue)
+  }
+  line(s,polar(s,dir,-13-4*Math.sin(time*39)),plume,5)
+  line(s,polar(s,dir,7),ivory,3)
+  for(const side of [-1,1])line(s,polar(s,dir+side*2.42,7),bright?blue:amber,2)
+  if(bright)flare(polar(s,dir,-6),5,blue)
+ }else if(s.shard){
+  line(polar(s,dir,-21),s,'#ffdc754d',6)
+  for(const side of [-1,1])line(s,polar(s,dir+side*2.8,12),gold,2)
+  flare(s,6,ivory)
+ }else{
+  if(s.divine!=null){
+   line(polar(s,dir,-69),s,ascensions[s.divine].color,7)
+   flare(s,17,ivory)
+  }
+  const tail=polar(s,dir,bright?-47:-26)
+  line(tail,s,bright?'#ffb43544':'#ff982138',bright?11:7)
+  line(tail,s,bright?gold:amber,bright?4:2)
+  line(polar(s,dir,-13),s,ivory,3)
+  if(bright){
+   for(const side of [-1,1])line(polar(tail,dir+side*1.57,6),s,'#ffd276a6',1.5)
+   flare(s,9,gold)
+  }
+ }
+}
+function paintBeam(f,u){
+ const end=polar(f,f.beam,f.r),w=1-u
+ line(f,end,f.ascended?'#805aff46':'#28bfff42',w*(f.ascended?32:17))
+ line(f,end,blue,2+6*w)
+ line(f,end,'white',1+2*w)
+ if(f.ascended){
+  for(const side of [-1,1]){
+   let prev=f
+   for(let j=1;j<=48;j++){
+    const q=polar(polar(f,f.beam,j*f.r/48),f.beam+Math.PI/2,side*11*Math.sin(j*.85-u*10)*w)
+    line(prev,q,side>0?gold:violet,2);prev=q
+   }
+  }
+  for(let n=0;n<5;n++)flare(polar(f,f.beam,f.r*(n+u)/5),8,ivory)
+ }
+ flare(f,18*w+5,blue)
+}
+function paintPeal(f,u){
+ const r=f.r*(1-(1-u)**2)
+ ring(f,r,'#ffdf7e12',true);ring(f,r,gold)
+ ring(f,r*.89,'#ffde8588')
+ const count=f.ascended?24:12
+ for(let j=0;j<count;j++){
+  const a=j*2*Math.PI/count+u*.22
+  line(polar(f,a,r*.93),polar(f,a,r),ivory,2)
+  if(f.ascended){
+   const q=polar(f,a,r*.7)
+   line(q,polar(f,a+.13,r*.86),gold,2)
+   line(q,polar(f,a-.13,r*.86),gold,2)
+   if(j%3===0)flare(q,10,ivory)
+  }
+ }
+ if(f.ascended){
+  ring(f,r*.6,ivory)
+  ring(f,r*.66,gold)
+  sparks(f,u,r*.7,gold,14)
+ }
+}
+function paintFire(f,time){
+ const high=f.ascended||f.wake
+ const radius=f.r*Math.min(1,.22+(f.max-f.life)*4)
+ ring(f,radius,high?'#bf4aff2b':'#f9782433',true)
+ ring(f,radius*.78,high?'#ff934b33':'#ffaa3925',true)
+ const count=f.ember?5:f.wake?6:high?28:19
+ for(let j=0;j<count;j++){
+  const a=j*2.4+time*.56
+  const q=polar(f,a,radius*(.25+.68*Math.abs(Math.sin(j*19.3))))
+  const l=6+Math.sin(time*13+j)*4+radius*.10
+  const tip=polar(q,a+1.25,l)
+  line(q,tip,high?'#ffa03d':'#ff8439',high?5:3)
+  line(q,polar(q,a+1.25,l*.62),high?ivory:gold,2)
+  if(high&&j%2===0)line(tip,polar(tip,a+1.65,l*.65),violet,2)
+ }
+ if(!f.wake&&!f.ember){
+  c.beginPath()
+  for(let i=0;i<=44;i++){
+   const a=i*Math.PI/22
+   const v=polar(f,a,radius*(.95+.05*Math.sin(a*9+time*7)))
+   c.lineTo(v.x,v.y)
+  }
+  c.lineWidth=2;c.strokeStyle=high?gold:amber;c.stroke()
+ }
+}
+function paintEffect(f,time){
+ const u=clamp(1-f.life/f.max,0,1)
+ c.save();c.globalAlpha=1-u
+ if(f.interceptor){line(f.interceptor,f,rescueColor,5);line(f.interceptor,f,ivory,2);ring(f,u*f.r,rescueColor)}
+ else if(f.ray!==undefined||f.wings!==undefined||f.eruption)paintSacred(f,u)
+ else if(f.blast){
+  const r=f.r*(1-(1-u)**3)
+  ring(f,r,f.color+'32',true)
+  ring(f,r,f.color)
+  if(f.ascended)ring(f,r*.76,blue)
+  sparks(f,u,f.r*.8,f.color,f.ascended?10:7)
+  flare(f,(1-u)*f.r*.42,ivory)
+ }else if(f.pulse){
+  const r=f.r*(f.inward?1-u:u)
+  ring(f,r,f.color);ring(f,r*.94,f.color+'88')
+ }else if(f.beam!==undefined){
+  if(f.turn!==undefined)c.globalAlpha=1-u**4
+  if(f.divine!=null)line(f,polar(f,f.beam,f.r),f.cross?'#ffba4999':'#ffe69150',f.cross?58:43)
+  paintBeam(f,f.turn!==undefined?u**4:u)
+  if(f.fork)for(const side of [-1,1])paintBeam({...polar(f,f.beam,f.fork-37),beam:f.beam+side*.43,r:f.r+37-f.fork,ascended:true},u**4)
+ }
+ else if(f.bell)paintPeal(f,u)
+ else if(f.burn||f.wake)paintFire(f,time)
+ else if(f.flash){
+  sparks(f,u,f.r,f.color,f.ascended?12:6)
+  flare(f,(1-u)*f.r*.72,f.color)
+ }else ring(f,f.r*u,f.color)
+ c.restore()
+}
+function paintGuard(q,ascended,screen,time){
+ const tail=q.bank+Math.PI/2
+ for(const side of [-1,1]){
+  const engine=polar(q,q.bank,side*3.5)
+  line(engine,polar(engine,tail,12+3*Math.sin(time*27)),ascended?gold:blue,2)
+ }
+ if(ascended){
+  const tip=polar(q,tail,-15)
+  for(const side of [-1,1]){
+   const wing=polar(q,q.bank,side*14)
+   line(tip,wing,screen?blue:gold,2)
+   line(wing,polar(wing,tail,9),gold,1)
+  }
+  if(screen){
+   c.beginPath();c.arc(q.x,q.y,17,tail+Math.PI-.97,tail+Math.PI+.97)
+   c.lineWidth=4;c.strokeStyle='#78eaff88';c.stroke()
+   flare(tip,5,ivory)
+  }
+ }
+ ship(q,1,time)
+}
+function gallery(i=0){
+ overlay('gallery','<nav><button>‹ Previous</button><button>Hear Standard</button><button>Back to Arsenal</button><button>Hear Synthesis</button><button>Next ›</button></nav>',
+ [()=>gallery((i+5)%6),()=>globalThis.PilgrimMusic?.fire(i,false),()=>arsenal(returnMode),()=>globalThis.PilgrimMusic?.fire(i,true),()=>gallery((i+1)%6)])
+ gallery.index=i
+}
+function compareWeapons(time){
+ const i=gallery.index
+ box(0,0,960,540,'#04091b')
+ for(const [x,y,s] of stars)box(x,y,1,1,s>.7?'#727f9d':'#263353')
+ label('ROYAL ARSENAL     ✦     '+(i+1)+' / 6',480,38,15)
+ for(let n=0;n<2;n++){
+  const x=243+474*n,ascended=!!n,q={x,y:280},u=time%1.6/1.6
+  label(n?'SYNTHESIS':'STANDARD',x,74,12,n?gold:blue)
+  label(n?recipes[i][0]:weapons[i][0],x,107,25,ivory)
+  c.save();c.beginPath();c.rect(x-222,122,444,310);c.clip()
+  const burst=(a,r,extras={})=>paintRound({...polar(q,a,r),a,ascended,...extras},time)
+  if(i===0){
+   for(const dir of [0,Math.PI]){
+    for(let j=0;j<3;j++)burst(dir,18+158*((u*3+j/3)%1))
+    if(n)for(const spread of [-.18,0,.18])burst(dir+spread,18+158*((u*2)%1))
+    flare(polar(q,dir,19),9+4*Math.sin(time*35),gold)
+   }
+  }
+  if(i===1){
+   const beam=(origin,a)=>paintEffect({...origin,r:340,max:1,life:1-(u*2%1),beam:a,ascended},time)
+   const a=-Math.PI/2+lanceArc*(.5-Math.abs(2*u-1))
+   beam(q,a)
+   if(n)for(const side of [-1,1])beam(polar(q,a,60),a+side*.43)
+  }
+  if(i===2)for(const side of [-1,1])for(let k=-2;k<=2;k++){
+   const path=v=>({x:x+side*v*239,y:q.y+k*65*Math.sin(v*2)})
+   const v=(u*(n?2:1)+Math.abs(k)*.08)%1
+   if(v>=.68){
+    paintEffect({...path(.68),blast:true,ascended,r:rocketRadius(ascended),color:n?violet:amber,max:.32,life:1-v},time)
+    continue
+   }
+   const trail=Array.from({length:n?16:9},(_,j)=>path(Math.max(0,v-(n?16-j:9-j)*.018)))
+   paintRound({...path(v),a:angle(path(v),path(v+.01)),seek:true,trail,ascended},time)
+  }
+  if(i===3){
+   for(let j=0;j<maxWeaponRank;j++){
+    const a=j*Math.PI*2/maxWeaponRank,v=(time*.44+j*.31)%1
+    paintGuard({...polar(q,a,18+112*(1-Math.abs(2*v-1))),bank:a+(v<.5?1:-1)*Math.PI/2},ascended,ascended&&v>=.5,time)
+   }
+   if(ascended)for(let j=-1;j<=1;j++)paintGuard({...polar(q,-Math.PI/2+j*.48,74),bank:0},true,true,time)
+  }
+  if(i===4){
+   paintPeal({...q,r:145,ascended},u)
+   if(n)for(let j=0;j<16;j++)burst(j*Math.PI/8,230*u,{shard:true})
+  }
+  if(i===5)for(const side of n?[-1,0,1]:[0]){
+   const a=Math.PI/2+side*.48,mark=polar(q,a,105)
+   const life=.91-1.6*u
+   if(life>0)paintCanister({...polar(q,a,105*Math.min(1,u*1.6/.49)),a,life,ascended},time)
+   else{
+    paintFire({...mark,r:n?41:66,burn:1,max:2,life:2+life,ascended},time)
+    if(life>-.32)sparks(mark,-life/.32,65,amber,16)
+   }
+  }
+  ship({...q,bank:0},3,time)
+  c.restore()
+ }
+ label(recipes[i][3],480,457,15)
+}
+function dangerZones(e){
+ for(const m of e.marks){
+  const remaining=clamp(m.left/m.duration,0,1)
+  ring(m,m.r,remaining<.25?'#ff491c69':'#ff39312a',true)
+  ring(m,m.r,red)
+  ring(m,m.r*remaining,'#ffd682')
+  for(let j=0;j<4;j++)line(polar(m,j*Math.PI/2,m.r-9),polar(m,j*Math.PI/2,m.r+4),ivory,2)
+  label('!',m.x,m.y+7,21,ivory)
+ }
+}
+function bossMeter(e,x,y,w,h){
+ const portion=healthFraction(e)
+ box(x-2,y-2,w+4,h+4,'#040612')
+ box(x,y,w,h,'#452036')
+ box(x,y,Math.round(w*portion),h,['#ee4865','#ff683c','#ff3828'][bossPhase(e)-1])
+ box(x,y,Math.round(w*portion),2,'#ffa572')
+ for(let i=1;i<=2;i++)box(x+w*i/3-1,y-1,2,h+2,ivory)
+}
+function bossBanner(e){
+ box(212,49,536,45,'#05091df5')
+ label(sectors[stage][1].toUpperCase(),224,67,14,gold,'left')
+ label('PHASE '+bossPhase(e)+' / 3',480,67,12,ivory)
+ label(Math.ceil(e.hp)+' / '+e.maxHp+' HP',736,67,13,ivory,'right')
+ bossMeter(e,224,75,512,12)
+}
+function visibleAt(q,pad){
+ return Math.abs(p.x-q.x)<halfViewX+pad&&Math.abs(p.y-q.y)<halfViewY+pad
+}
+let sparseEffects=false
+function draw(){
+ sparseEffects=touchMode&&shots.length+fx.length+foes.length>100
+ box(0,0,960,540,'#04091b')
+ for(const [x,y,s] of stars)box(((x-p.x*s*.55)%960+960)%960,((y-p.y*s*.55)%540+540)%540,s>.94?2:1,1,s>.78?'#afc6eb':'#405176')
+ const r=18+clamp((270-p.y)/finish,0,1)**2*450
+ c.imageSmoothingEnabled=false
+ c.drawImage(earth,870-r*.54,260-r,r*2,r*2)
+ c.save();c.translate(480,270);c.scale(zoom,zoom);c.translate(-p.x,-p.y)
+ corridor()
+ if(p.order===1)paintFleet()
+ for(const f of fx)if(f.wake||f.burn)paintEffect(f,t)
+ if(boss)dangerZones(boss)
+ for(const e of foes){
+  if(e!==boss&&!visibleAt(e,110))continue
+  hostile(e)
+  if(e.burningUntil>t)sparks(e,(t*2)%1,e.r*2,amber,9)
+  if(e.frozenUntil>t){
+   ring(e,e.r+7,'#74ecff40',true);ring(e,e.r+7,'#a4faff')
+   for(const side of [-1,1])box(e.x+side*5-2,e.y-7,4,14,ivory)
+  }
+ }
+ for(const f of fx)if(!f.wake&&!f.burn)paintEffect(f,t)
+ for(const s of shots)if(!s.bad&&visibleAt(s,170))paintRound(s,t)
+ for(let i=0;i<ranks[3];i++)paintGuard(p.guards?.[i]||guard(i),synthesized[3],p.guards?.[i]?.ward,t)
+ if(synthesized[3])for(let i=0;i<3;i++)if(p.screen[i]<=0)paintGuard(shieldPost(i),true,true,t)
+ for(const g of gems)if(Math.abs(p.x-g.x)<=halfViewX+10&&Math.abs(p.y-g.y)<=halfViewY+10)paintGem(g)
+ paintRecall()
+ for(const g of p.loot)if(Math.abs(g.x-p.x)<halfViewX+90&&Math.abs(g.y-p.y)<halfViewY+70)paintRelic(g)
+ if(p.ascension!=null)paintRegalia()
+ if(p.shield>0)ring(p,43,'#69cbff66')
+ if(p.ifr<0||Math.floor(t*12)%2)ship(p,4.5)
+ if(boss)bossMeter(boss,boss.x-62,boss.y-boss.r-29,124,8)
+ // Draw incoming fire above friendly ships and effects.
+ for(const s of shots)if(s.bad&&visibleAt(s,25)){
+  line(s,polar(s,s.a,-15),'#ff30158c',5)
+  ring(s,9,'#390715',true);ring(s,7.5,'#ff3021',true)
+  ring(s,3,'#fff1ad',true)
+ }
+ c.restore()
+ box(0,0,960,44,'#05091df2');box(0,43,960,1,'#967441')
+ label(p.cycle?'✦  NG+'+p.cycle+'  ·  MARIA':'✦  SANCTA MARIA',15,26,16,gold,'left')
+ for(const [i,v,col] of [[0,p.hp/p.maxHull,red],[1,p.shield/p.maxShield,blue]]){
+  box(191,12+i*11,185,7,'#303551');box(191,12+i*11,185*v,7,col)
+ }
+ label(clock(),428,29,21,'#fff3ca')
+ box(479,10,1,23,'#6d5632')
+ label('WAVE '+wave,525,26,12)
+ label('ARKS   '+arks.length+' / 3',620,27)
+ label('LV '+level,710,27)
+ box(750,17,190,8,'#303551');box(750,17,190*Math.min(1,xp/needed()),8,green)
+ radar()
+ relicHUD()
+ if(p.clearing){
+  box(267,52,426,32,'#05091df2')
+  label('GATE LOCKED   ·   '+foes.length+' HOSTILE'+(foes.length===1?'':'S')+' REMAINING',480,73,15,gold)
+  for(const e of foes){
+   const dx=(e.x-p.x)*zoom,dy=(e.y-p.y)*zoom
+   const scale=Math.max(Math.abs(dx)/455,Math.abs(dy)/202)
+   if(scale<=1)continue
+   const tip={x:480+dx/scale,y:270+dy/scale}
+   for(const side of [-1,1])line(tip,polar(tip,angle(p,e)+Math.PI+side*.55,10),red,3)
+  }
+ }
+ if(t<until)label(notice,480,boss?136:p.clearing?103:74,14)
+ box(0,505,960,35,'#060a1e');box(0,504,960,1,gold)
+ const loadout=equipped()
+ for(let slot=0;slot<weaponLimit;slot++){
+  const i=loadout[slot]
+  label(i===undefined?'◇   Open Weapon Slot':i>=weapons.length?'✦ '+ascensions[i-weapons.length].name+' ✦':(synthesized[i]?recipes[i][0]+' ✦':weapons[i][0]+'   '+ranks[i]+'/'+maxWeaponRank),160+320*slot,527,14,i===undefined?'#96a4c0':gold)
+ }
+ if(t<p.synthesisUntil)label('✦  Synthesis · '+p.synthesisNotice,480,445,14)
+ if(boss)bossBanner(boss)
+}
+let endingCue=6,lastMix=-200
+function scoreState(){
+ if(state==='end')return [endingCue,endingCue===7?.62:.04,false]
+ if(state==='cover'||state==='yard'||!p||(['slots','arsenal','gallery','codex'].includes(state)&&returnMode==='cover'))return [0,.36,false]
+ const duck=!['play','draft','story'].includes(state)
+ if(boss)return [11+stage,Math.min(1,.56+.13*(bossPhase(boss)-1)+foes.length/65),duck]
+ if(stage===6)return [1,.24,duck]
+ const exploring=branchFraction(stage,p.x)>.22&&Math.abs(site(stage).y-p.y)<1900
+ const cue=exploring||state==='story'?1:[2,3,4,8,9,10][stage]
+ let density=0
+ for(const e of foes)density+=clamp((860-dist(p,e))/450,0,1)
+ return [cue,clamp(density/22,0,1),duck]
+}
+let last=0
+function frame(now){
+ const dt=Math.min(.05,(now-last)/1000);last=now
+ if(globalThis.PilgrimMusic&&now-lastMix>=160){
+  lastMix=now
+  globalThis.PilgrimMusic.update(...scoreState(),now)
+ }
+ if(state==='play'){tick(dt);draw()}
+ else if(state==='fusion')fusionFrame(dt)
+ else if(state==='gallery')compareWeapons(now/1000)
+ requestAnimationFrame(frame)
+}
+home()
+requestAnimationFrame(frame)
