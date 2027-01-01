@@ -15,6 +15,13 @@ globalThis.PilgrimFX=(()=>{
   // Greek fire: ignition snap, turbulent flame and hiss.
   [[0,.13,306,82,.68,.44],[.02,.68,95,155,.58,.81,.09],[.12,.66,235,78,.37,.86,.04]]
  ]
+ // Spark crackle, bowstring snap, resonant shield, and ratcheting iron.
+ player.push(
+  [[0,.12,2430,190,.60,.55],[.04,.13,1670,93,.50,.68],[.082,.24,370,70,.46,.22]],
+  [[0,.22,492,131,.54,.04],[.014,.18,964,242,.22,0],[.04,.38,1104,67,.44,.81]],
+  [[0,.52,402,312,.48,.02],[0,.66,815,625,.26,0],[.09,.32,105,60,.36,.13]],
+  [[0,.18,227,62,.72,.32],...[.04,.085,.13,.185].map((v,i)=>[v,.09,1550-i*110,708,.32,.33])]
+ )
  const evolved=[
   [[.04,.32,104,43,.48,.18],[.09,.18,330,71,.41,.5]],
   [[.04,.46,2480,665,.18,0],[.09,.51,1194,190,.32,.02]],
@@ -23,6 +30,12 @@ globalThis.PilgrimFX=(()=>{
   [[.03,2.3,116,116,.42,0],[.16,1.6,699,699,.19,0]],
   [[.02,.94,73,51,.42,.41,.12],[.23,.74,190,51,.43,.9,.06]]
  ]
+ evolved.push(
+  [[.07,.42,134,41,.62,.36],[.12,.25,2460,395,.24,.6]],
+  [[.02,.35,139,39,.61,.2],[.04,.51,1450,131,.32,.31]],
+  [[.02,.67,216,101,.55,0],[.04,.58,1567,284,.35,.07]],
+  [[.15,.5,123,49,.64,.22],[.19,.42,1229,786,.32,.08]]
+ )
  // Ascended armaments, followed by the two-seal fusion swell.
  const relicVoices=[
   [[0,.62,98,73,.44,0,.05],[0,.56,147,110,.32,0,.05],[.09,.29,280,43,.85,.27],[.12,.46,2100,450,.26,.03]],
@@ -52,7 +65,7 @@ globalThis.PilgrimFX=(()=>{
  const bosses=['harrower','foundry','admiral','prince','fortress','battery']
  const rate=22050,tau=Math.PI*2
  function samples(key,high=false){
-  const rows=key>=6?relicVoices[key-6]:typeof key==='number'?(high?player[key].concat(evolved[key]):player[key]):hostile[key]
+  const rows=key>=player.length?relicVoices[key-player.length]:typeof key==='number'?(high?player[key].concat(evolved[key]):player[key]):hostile[key]
   const out=new Float32Array(Math.ceil(rate*Math.max(...rows.map(r=>r[0]+r[1]))))
   let seed=287
   for(const [at,len,from,to,gain,hiss,attack=.003] of rows){
@@ -112,14 +125,14 @@ globalThis.PilgrimFX=(()=>{
    const now=ctx.currentTime,enemy=typeof key==='string'
    if(ctx.state!=='running'||distance>690||now<(next.get(key)||0)||enemy&&now<enemyNext)return
    if(enemy)enemyNext=now+.115
-   next.set(key,now+(enemy?.32:key>=6?[.44,.29,.72,.9,.43,.084,1][key-6]:key===3?.22:.065))
+   next.set(key,now+(enemy?.32:key>=player.length?[.44,.29,.72,.9,.43,.084,1][key-player.length]:key===3?.22:.065))
    const id=String(key)+(high?'*':'')
    if(!cache.has(id))cache.set(id,buffer(samples(key,high),rate))
    const s=ctx.createBufferSource(),g=ctx.createGain()
    s.buffer=cache.get(id)
    // Vary mechanical transients independently of gameplay randomness.
-   s.playbackRate.value=key===4||key>=6?1:1+.028*Math.sin(++sequence*2.4)
-   g.gain.value=enemy?.078*(1-.8*distance/690):[.36,.25,.25,.26,.31,.29,.31,.29,.32,.34,.32,.23,.54][key]
+   s.playbackRate.value=key===4||key>=player.length?1:1+.028*Math.sin(++sequence*2.4)
+   g.gain.value=enemy?.078*(1-.8*distance/690):[.36,.25,.25,.26,.31,.29,.25,.31,.27,.28,.31,.29,.32,.34,.32,.23,.54][key]
    s.connect(g);g.connect(pan(arms,Math.max(-.8,Math.min(.8,x/580))))
    s.start()
   }

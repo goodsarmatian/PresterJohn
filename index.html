@@ -201,6 +201,42 @@ nav button:hover,.slots button:hover{background:#493049}
  .touch #rotate{display:grid;place-content:center;text-align:center;position:fixed;inset:0;background:#050c20;color:#ffde94;font: bold 23px Georgia;gap:16px}
  .touch #rotate span{font:16px Georgia;color:#fff4cd}
 }
+
+/* Light falls behind the dark ink and the gold leaf. */
+section:not(.play,.gallery)::before{
+ content:"";position:absolute;inset:0;pointer-events:none;
+ background:var(--mist,none) center/115% 120%,radial-gradient(ellipse at 88% 15%,#6742a256,transparent 55%),radial-gradient(ellipse at 12% 80%,#1962894f,transparent 60%);
+ mix-blend-mode:screen;opacity:.53;animation:haze 23s ease-in-out infinite alternate
+}
+section:not(.play,.gallery)>*{position:relative}
+section.cover:before{mask-image:linear-gradient(90deg,#0003,#000);opacity:.85}
+section.cover:after{
+ content:"";position:absolute;inset:0;pointer-events:none;opacity:.62;
+ background:radial-gradient(circle,#ffedaf 0 .65px,transparent 1.6px) 0 0/137px 107px,radial-gradient(circle,#94ddff 0 .6px,transparent 1.4px) 0 0/83px 93px;
+ mask-image:linear-gradient(90deg,transparent 27%,black);animation:embers 22s linear infinite
+}
+@keyframes haze{from{background-position:0% 0%,center,center}to{background-position:100% 100%,center,center}}
+@keyframes embers{to{background-position:137px -107px,-83px -93px}}
+@media(prefers-reduced-motion:reduce){section:before,section:after{animation:none!important}}
+.cover h1,.end h1,.pause h1,.fusion h1,.story h1,.codex h1{text-shadow:0 .2cqw .4cqw #000,0 0 1.8cqw #ffb65b50}
+.cards button,.recipes button,.ledger{filter:drop-shadow(0 .3cqw .65cqw #0007)}
+.cards .miniature,.cards .seal,.union{filter:drop-shadow(0 0 .5cqw #ffd4728c)}
+.arsenal .recipes{max-height:40cqw;overflow-y:auto;scrollbar-color:#ca9851 #271e32;padding:.36cqw;scrollbar-gutter:stable}
+body:not(.touch) .recipes{grid-template-columns:1fr 1fr;width:96%;gap:.6cqw}
+body:not(.touch) .recipes button{grid-template-columns:4.3cqw 1fr 7cqw;grid-template-rows:auto auto;padding:.44cqw .7cqw;column-gap:.65cqw;font-size:1.23cqw}
+body:not(.touch) .recipes button>b{grid-area:1/2;display:flex;align-items:center;gap:1cqw}
+body:not(.touch) .recipes button>div{grid-area:2/2/3/4;font-size:1.13cqw}
+body:not(.touch) .recipes .miniature{width:2.76cqw;height:2.76cqw;justify-self:center}
+body:not(.touch) .recipes button>em{grid-area:1/3;font-size:1.06cqw}
+body:not(.touch) .recipes button>div span{font:1.02cqw/1.14 Georgia}
+.touch .arsenal .recipes{max-height:none}
+.ledger .battery{position:relative;display:flex;align-items:center;justify-content:center;gap:2cqw;width:100%;padding:.65cqw 1.2cqw .65cqw 5cqw;margin:0 0 .85cqw;background:linear-gradient(100deg,#192c51,#274778,#192544);box-shadow:inset 0 0 0 2px #111934;opacity:1;color:#ffe6ac;border:3px double #b37a36;font: bold 1.38cqw Georgia}
+.battery .workshop{width:2.6cqw;border:0;outline:0;background:none;left:1.3cqw}
+.battery span{margin:0;font:1.16cqw Georgia;color:#fff1d9}
+.battery strong{color:#ffda86}
+.battery:enabled:hover{filter:brightness(1.3)}
+.touch .battery span{font-size:12px}
+.touch .battery strong{white-space:nowrap}
 </style>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
 <defs>
@@ -254,6 +290,23 @@ nav button:hover,.slots button:hover{background:#493049}
   <path d="M27 59H73M33 38H67M20 67H80V73H20Z"/>
   <path d="M50 40V56M43 46H57" stroke="#852323" stroke-width="4"/>
   <path d="M21 31Q11 41 18 54M79 31Q89 41 82 54" fill="none" stroke="#ffdf83" stroke-width="3"/>
+ </g>
+ <g id="elmo">
+  <path d="M20 77L44 65 48 27H52L56 65 80 77 70 87H30Z"/>
+  <path d="M24 59Q11 45 35 21L33 38 55 7 54 28 76 17 64 40 85 33Q86 57 60 63Z" fill="#3da5dc"/>
+  <path d="M58 16L33 49H47L41 71 71 34H55Z" fill="#ffefa3"/>
+ </g>
+ <g id="royalBow">
+  <path d="M12 55Q27 28 50 37Q73 28 88 55L50 77Z" stroke="#fff1b8" fill="none"/>
+  <path d="M12 56Q27 30 50 39Q73 30 88 56" stroke="#d8922f" stroke-width="7" fill="none"/>
+  <path d="M48 85V25H40L50 7 60 25H52V85L50 79Z"/>
+  <path d="M50 64L39 54V72L50 83 61 72V54Z" fill="#b82b22"/>
+ </g>
+ <g id="martyr"><use href="#shield"/><path d="M50 17L56 35 72 23 66 45 50 67 34 45 28 23 44 35Z" fill="#7cd2b8"/><path d="M46 31H54V40H63V47H54V61H46V47H37V40H46Z" fill="#fff3be"/></g>
+ <g id="irons">
+  <circle cx="50" cy="20" r="10" fill="none" stroke="#e9a63c" stroke-width="6"/>
+  <path d="M44 28H56V71Q75 66 76 53L64 56 82 36 90 62 83 57Q79 78 50 89Q21 78 17 57L10 62 18 36 36 56 24 53Q25 66 44 71Z" fill="url(#steel)"/>
+  <path d="M32 29H68V38H32Z"/>
  </g>
  <g id="fire">
   <path d="M48 39Q26 26 48 12Q44 23 55 24L58 10Q77 27 54 39" fill="#ff5121"/>
@@ -346,4 +399,4 @@ nav button:hover,.slots button:hover{background:#493049}
 </div>
 <button id="fullscreen" hidden>Fullscreen</button>
 <div id="rotate">Pilgrim’s Path<span>Turn your device sideways to play.</span></div>
-<script src="soundtrack/score.js?v=chapel"></script><script src="soundtrack/effects.js"></script><script src="soundtrack/music.js"></script><script src="ascension.js?v=copy-review"></script><script src="game.js?v=captain-loot"></script></html>
+<script src="soundtrack/score.js?v=chapel"></script><script src="soundtrack/effects.js?v=ten"></script><script src="soundtrack/music.js"></script><script src="ascension.js?v=ten"></script><script src="armory.js?v=ten"></script><script src="atmosphere.js?v=ten"></script><script src="game.js?v=ten"></script></html>

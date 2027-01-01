@@ -7,9 +7,9 @@
 On a phone or tablet, turn the screen sideways. Move with the left stick. Hold a curved arrow to rotate, tap **Strafe** to lock or unlock your heading, and hold **Brake** to stop. Tap **Ⅱ** to pause or save. Fullscreen is available from the title and pause screens in supported browsers. Rotate to portrait to pause automatically.
 
 - WASD, arrows or drag to move. The flagship turns toward your steering input while its momentum carries it through turns. Full thrust takes 0.32 seconds. Release thrust to coast to rest in 0.55 seconds or hold Space to brake in 0.14 seconds. Hold Shift to keep the current heading while strafing, or use Q and E to rotate.
-- Collect green diamonds. Choose one card with 1–4 or a click. New weapons fill one of three slots. Ship systems take no slots.
+- Collect green diamonds. Choose one card with 1–4 or a click. Start with three weapon slots. The Royal Shipyard can unlock a fourth. Ship systems take no slots.
 - P or Escape pauses. Save from pause and load from pause or the title. Three manual slots use this browser’s local storage. Use the same browser profile and file location. Clearing browser data can remove saves. A window that blocks storage can still play.
-- Open Royal Arsenal → Compare animations to see the six standard and Synthesis attacks side by side. Open Royal Arsenal before launch to select the starting weapon. During a voyage, open it from pause to pin a recipe. With a weapon at rank X, its matching system at rank III or higher and a boss warrant in hand, each level-up or redraw has a 25% chance to offer one gold Synthesis card. A qualifying pinned recipe takes priority. Picking that card spends one warrant and upgrades the weapon in its current slot. Passing keeps the warrant.
+- Open Royal Arsenal → Compare animations to see all ten standard and Synthesis attacks side by side. Open Royal Arsenal before launch to select the starting weapon. During a voyage, open it from pause to pin a recipe. With a weapon at rank X, its matching system at rank III or higher and a boss warrant in hand, each level-up or redraw has a 25% chance to offer one gold Synthesis card. A qualifying pinned recipe takes priority. Picking that card spends one warrant and upgrades the weapon in its current slot. Passing keeps the warrant.
 
 Bombay Rockets keep their assigned target until it dies or leaves play. They can then turn in any direction to acquire another living enemy, with their original flight time remaining. Royal Culverins fire only to port and starboard, up to 340 units. The Solar Lance sweeps 14° forward up to 1,100 units, hitting each hull once per attack. Greek Fire launches a canister up to 440 units astern. It floats at the original target position for 0.42 seconds before bursting. Its Synthesis weapon fires a fan of three timed canisters.
 
@@ -74,7 +74,9 @@ After reaching Earth, choose **New Game +** on the victory screen to take your w
 
 Open **Royal Shipyard** on the title or results screen. Crowns are paid after victory or defeat. Earn one for your first 10 kills, another for every 50 kills, three per gate, two per discovery, one extra per ark and six for reaching Earth. The pause screen shows pending crowns. Abandoning a voyage does not pay out. Loading a previously settled voyage only pays for improvements over its earlier reward.
 
-Each project has 25 permanent ranks. Ranks 1–5 cost 1, 5, 10, 16 and 24 crowns. Each adds 12 hull, 6 shield, 8% damage, 20 pickup radius, 10 flight speed or two redraws. Ranks 6–25 cost 26 through 64 crowns in steps of two and add 4 hull, 2 shield, 3% damage, 6 pickup radius, 3 flight speed or two redraws per rank. Press R on a level-up to use a redraw. Permanent improvements do not count toward Synthesis requirements.
+The **Fourth Weapon Slot** costs 1,000 crowns once. It applies to new voyages and carries into New Game +. Loading an older voyage preserves its original slot count.
+
+Each of the six other projects has 25 permanent ranks. Ranks 1–5 cost 1, 5, 10, 16 and 24 crowns. Each adds 12 hull, 6 shield, 8% damage, 20 pickup radius, 10 flight speed or two redraws. Ranks 6–25 cost 26 through 64 crowns in steps of two and add 4 hull, 2 shield, 3% damage, 6 pickup radius, 3 flight speed or two redraws per rank. Press R on a level-up to use a redraw. Permanent improvements do not count toward Synthesis requirements.
 
 Choose one unlocked standing order before starting a new voyage.
 
@@ -95,9 +97,9 @@ Every ordinary card on every level-up and redraw rolls independently for a 70% c
 - Shield capacity adds 4 points to current and maximum shields.
 - Hull integrity adds 12 points to current and maximum hull.
 - Attack speed adds 10% of base firing rate and guard orbit speed.
-- Attack damage adds 10% of base damage to all six weapons.
-- Weapon range adds 10% of base reach to culverins, lance beams, rockets, canisters and reflected shards.
-- AoE radius adds 10% of base radius to rocket explosions, bell pulses and Greek Fire fields. Both upgrades apply to Synthesis weapons.
+- Attack damage adds 10% of base damage to all ten weapons.
+- Weapon range adds 10% of base reach to culverins, lance beams, rockets, canisters reflected shards Saint Elmo’s Fire, Royal Longbow, Martyr’s Shield counterattacks and Grappling Irons.
+- AoE radius adds 10% of base radius to rocket explosions, bell pulses, Greek Fire fields and lightning jumps. Both upgrades apply to Synthesis weapons.
 
 - Hull regen restores 0.2 hull per second per rank, up to 2 per second.
 - Shield regen restores 0.5 shield per second per rank, up to 5 per second, in addition to normal delayed recharge. Both regeneration effects work under fire.

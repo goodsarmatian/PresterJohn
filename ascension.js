@@ -45,7 +45,7 @@ function codex(){
  }).join('')
  overlay('codex','<small>Royal Arsenal · '+forged.size+' / 6 discovered</small><h1>Ascension Codex</h1>'+
  '<p>Equip a listed pair of Synthesis weapons for a 15% chance of an Ascension card per draw. Merge them to free a slot.<br>One Ascension per voyage · No warrant required</p><div class="folios">'+rows+'</div><button>Back to Arsenal</button>',
- [...ascensions.map((_,id)=>()=>globalThis.PilgrimMusic?.fire(6+id)),()=>arsenal(returnMode)])
+ [...ascensions.map((_,id)=>()=>globalThis.PilgrimMusic?.fire(weapons.length+id)),()=>arsenal(returnMode)])
 }
 let fusionTime=0
 function ascend(id){
@@ -58,7 +58,7 @@ function ascend(id){
  recordAscension(id)
  fusionTime=0
  overlay('fusion','<small>✦  Ascension  ✦</small><div class="union">'+a.pair.map(i=>miniature(i,true)).join('')+heraldry(id)+'</div><h1>'+a.name+'</h1><p>'+a.arc+' · One weapon slot freed</p>',[])
- globalThis.PilgrimMusic?.fire(12)
+ globalThis.PilgrimMusic?.fire(weapons.length+ascensions.length)
 }
 function fusionFrame(dt){
  fusionTime+=dt
@@ -70,7 +70,7 @@ function installAscension(id){
  p.divine={sweeps:0,wall:0,ram:0,rally:0,chargeUntil:0}
 }
 function ascendedSound(x=0){
- globalThis.PilgrimMusic?.fire(6+p.ascension,false,x)
+ globalThis.PilgrimMusic?.fire(weapons.length+p.ascension,false,x)
 }
 function ascendedAttack(i){
  if(!fused(i))return 1

@@ -6,7 +6,11 @@ const weapons=[
  ['Bombay Rockets','Rockets retarget and explode on impact.'],
  ['Royal Guard','Each guard strikes once, then returns to rearm.'],
  ['Cathedral Bells','Clear shots and knock back non-boss ships with a brief stun.'],
- ['Greek Fire','Launch a canister that pauses, then bursts into flame.']
+ ['Greek Fire','Launch a canister that pauses, then bursts into flame.'],
+ ['Saint Elmo’s Fire','Lightning leaps between nearby ships.'],
+ ['Royal Longbow','Hold a heading to charge a piercing arrow.'],
+ ['Martyr’s Shield','Catch incoming shots to power a counterstrike.'],
+ ['Grappling Irons','Pull ships together for collision damage.']
 ]
 const gold='#ffda87', red='#ff5648', blue='#77e5ff', green='#6effb8'
 const colors=[red,'#ce87ff','#3ad5ab','#fa5377']
@@ -21,8 +25,8 @@ const systems=[
  ['Hull Integrity','maxHull',120,12,' HP','Repair 12 HP and raise maximum hull by 12.'],
  ['Attack Speed','speed',0,10,'%','Shorten weapon cooldowns.'],
  ['Attack Damage','power',0,10,'%','Increase weapon damage.'],
- ['Weapon Range','reach',0,10,'%','Extend the reach of guns, beams, rockets and canisters.'],
- ['Effect Radius','area',0,10,'%','Widen rocket blasts, bell pulses and fire pools.'],
+ ['Weapon Range','reach',0,10,'%','Extend ranged attacks and grappling hooks.'],
+ ['Effect Radius','area',0,10,'%','Widen blasts, pulses, fire pools and lightning jumps.'],
  ['Hull Regeneration','hullRegen',0,.2,' HP/s','Repair hull even under fire.'],
  ['Shield Regeneration','shieldRegen',0,.5,' shield/s','Restore shields under fire. Normal recharge still applies.']
 ]
@@ -52,7 +56,7 @@ function systemReport(){
 }
 const zoom=.8/1.5
 const halfViewX=480/zoom,halfViewY=270/zoom
-const baseRanges=[340,1100,710,0,0,440],fuseTime=.42
+const baseRanges=[340,1100,710,0,0,440,530,1350,680,440],fuseTime=.42
 function weaponRange(i){return baseRanges[i]*(1+p.reach/100)}
 function areaRadius(base){return base*(1+p.area/100)}
 // World coordinates. North is Earthward. The chart is generated once per run.
@@ -191,9 +195,19 @@ function outfit(){
   p[key]=(p[key]||0)+bonus
  }
  p.hp=p.maxHull;p.shield=p.maxShield
+ p.extraSlot=fleet.extraSlot===true
  p.order=fleet.order
  p.reserve=p.order===2
  if(p.order===0)ranks[starter]=4
+}
+const batteryCost=1000
+function unlockBattery(){
+ if(!temporary)fleet=fleetRecord()
+ if(fleet.extraSlot||fleet.crowns<batteryCost)return false
+ fleet.crowns-=batteryCost
+ fleet.extraSlot=true
+ saveFleet()
+ return true
 }
 function purchase(i){
  if(!temporary)fleet=fleetRecord()
@@ -223,14 +237,15 @@ function shipyard(message=''){
   const next=cost===undefined?'':' → +'+projectBonus(i,rank+1)
   return '<button '+(cost===undefined||cost>fleet.crowns?'disabled':'')+'>'+workshopArt(i)+'<b>'+name+'</b><em>'+(cost===undefined?'Complete':cost+' ♛')+'</em><span>Rank '+rank+'/'+prices.length+' · +'+projectBonus(i,rank)+next+(unit.startsWith('%')?'':' ')+unit+'</span><meter aria-label="Project rank" max="'+prices.length+'" value="'+rank+'"></meter></button>'
  }).join('')
+ const battery='<button class="battery" '+(fleet.extraSlot||fleet.crowns<batteryCost?'disabled':'')+'>'+workshopArt(2)+'<b>Fourth Weapon Slot</b><span>'+(fleet.extraSlot?'Four weapons per voyage':'Permanent · Equip one more weapon')+'</span><strong>'+(fleet.extraSlot?'✓ Installed':'1,000 ♛')+'</strong></button>'
  const choices=orders.map(([name,goal,perk,unlocked],i)=>{
   const active=fleet.order===i,open=unlocked(fleet)
   return '<button class="'+(active?'selected':'')+'" '+(open?'':'disabled')+'><b>'+name+'</b><em>'+(active?'Active':open?'Select':'Locked')+'</em><span>'+(open?perk:goal+(i===0?' · '+fleet.kills+'/100':''))+'</span></button>'
  }).join('')
- overlay('yard','<div class="ledger">'+'<i></i>'.repeat(4)+'<small>Permanent improvements · New voyages only</small><h1>Royal Shipyard</h1><div class="funds">✦ &nbsp; ♛ '+countText(fleet.crowns,'crown')+' &nbsp; ✦</div><p>'+(temporary?'Storage unavailable. Progress lasts until you close this page.':message||'Earn crowns even in defeat. Destroy 10 enemies for your first crown. Each rank lasts across voyages.')+'</p><div class="yardgrid projects">'+cards+'</div><small>Standing orders · Choose one before departure</small><div class="yardgrid">'+choices+'</div><nav><button>Title Screen</button><button>Launch Voyage ›</button></nav></div>',[
+ overlay('yard','<div class="ledger">'+'<i></i>'.repeat(4)+'<small>Permanent improvements · New voyages only</small><h1>Royal Shipyard</h1><div class="funds">✦ &nbsp; ♛ '+countText(fleet.crowns,'crown')+' &nbsp; ✦</div><p>'+(temporary?'Storage unavailable. Progress lasts until you close this page.':message||'Earn crowns even in defeat. Destroy 10 enemies for your first crown. Each rank lasts across voyages.')+'</p><div class="yardgrid projects">'+cards+'</div><small>Standing orders · Choose one before departure</small><div class="yardgrid">'+choices+'</div>'+battery+'<nav><button>Title Screen</button><button>Launch Voyage ›</button></nav></div>',[
   ...projects.map(([name],i)=>()=>{if(purchase(i))shipyard(name+' improved to rank '+fleet.levels[i]+'.')}),
   ...orders.map(([name,,,open],i)=>()=>{if(open(fleet)){fleet.order=fleet.order===i?-1:i;saveFleet();shipyard(fleet.order===i?name+' selected.':'Standing order cleared.')}}),
-  home,start])
+  ()=>{if(unlockBattery())shipyard('Fourth weapon slot unlocked for all new voyages.')},home,start])
 }
 function archive(){
  try{return readRecord('pilgrims-path-log-v1')||{runs:0,best:0,found:[]}}
@@ -470,7 +485,11 @@ const recipes=[
  ['The Monsoon',0,'Flanks · 2 × 90°','Larger blasts. Collect 8 XP to fire a bonus salvo.'],
  ['The Iron Procession',3,'Intercept · 360°','Each returning guard blocks one shot. Three sentries guard the bow.'],
  ['The Great Peal',2,'Pulse · 360°','Reflect up to 16 shots per pulse.'],
- ['The Sea of Fire',1,'Stern · 130°','Launch three timed canisters in a fan across the stern.']
+ ['The Sea of Fire',1,'Stern · 130°','Launch three timed canisters in a fan across the stern.'],
+ ['Divine Judgment',7,'Bow · 120°','Lightning forks into two chains at each strike.'],
+ ['Goliath’s Bane',6,'Bow · 20°','Piercing arrows deal triple damage to captains and gatekeepers.'],
+ ['The Aegis',9,'Bow · 90°','Release stored energy in a piercing beam that charges between hits.'],
+ ['The Leviathan',1,'Flanks · 2 × 90°','Hook three ships per side. Linked ships share damage.']
 ]
 let synthesized,warrants,starter=0,pinned=-1,returnMode
 const maxWeaponRank=10,synthesisSystemRank=3
@@ -484,10 +503,12 @@ function arsenal(from){
   const action=live?(fused(i)?'Ascended':synthesized[i]?'Synthesized':eligible(i)&&!warrants?'Need warrant':pinned===i?'Unpin':weaponPool().includes(i)||ranks[i]?'Pin':'No slot'):(starter===i?'Selected':'Choose')
   return '<button '+(['Ascended','Synthesized','Need warrant','No slot'].includes(action)?'disabled':'')+'>'+miniature(i)+'<b>'+weapons[i][0]+(live?' '+ranks[i]+'/'+maxWeaponRank:'')+'<span>'+arc+'</span></b>'+miniature(i,true)+'<div>'+name+' · '+systems[j][0]+progress+'<span>'+desc+'</span></div><em>'+action+'</em></button>'
  }).join('')
- overlay('arsenal','<small>Royal Arsenal · Weapon Synthesis</small><p>Weapon rank 10 + stat rank 3 + 1 warrant gives a 25% chance of a Synthesis card per draw.<br>'+(live?'Pinned recipes take priority. Warrants held · '+warrants:'Choose a starting weapon. The other two slots open during the voyage.')+'</p><div class="recipes">'+rows+'</div><div><button>Compare Animations</button> <button>Ascension Codex</button> <button>Back</button></div>',[...recipes.map((_,i)=>()=>{
+ overlay('arsenal','<small>Royal Arsenal · Weapon Synthesis</small><p>Weapon rank 10 + stat rank 3 + 1 warrant gives a 25% chance of a Synthesis card per draw.<br>'+(live?'Pinned recipes take priority. Warrants held · '+warrants:'Choose a starting weapon. Fill your remaining slots during the voyage.')+'</p><div class="recipes">'+rows+'</div><div><button>Compare Animations</button> <button>Ascension Codex</button> <button>Back</button></div>',[...recipes.map((_,i)=>()=>{
+  const scroll=panel.querySelector?.('.recipes')?.scrollTop||0
   if(!live)starter=i
   else pinned=pinned===i?-1:i
   arsenal(from)
+  if(scroll)panel.querySelector('.recipes').scrollTop=scroll
  }),()=>gallery(),codex,back])
 }
 function snapshot(){
@@ -513,7 +534,10 @@ function restore(s){
   migrateShipyard()
  }
  p.loot??=[];p.buffs??={};p.dropAt??=nextRelic()
- // Keep Synthesis weapons from older saves.
+ // New weapon IDs append to the original six. Preserve existing loadouts.
+ ranks=weapons.map((_,i)=>ranks[i]??0)
+ cool=weapons.map((_,i)=>cool[i]??0)
+ synthesized=weapons.map((_,i)=>synthesized[i]??false)
  synthesized.forEach((yes,i)=>{if(yes)ranks[i]=maxWeaponRank})
  for(const shot of shots)if(shot.pierce)shot.pierce=new Set(shot.pierce.map(i=>foes[i]))
  boss=foes[s.boss]||null;logbook=archive()
@@ -592,6 +616,7 @@ function newGamePlus(){
  // Carry the winning build, never its transient combat objects or clocks.
  for(const [,key] of systems)p[key]=previous[key]
  p.cycle=(previous.cycle||0)+1
+ p.extraSlot=previous.extraSlot===true
  p.order=previous.order;p.reserve=p.order===2
  p.bonuses=previous.bonuses
  p.thrust=previous.thrust
@@ -607,17 +632,17 @@ function end(win){
  overlay('end','<small>'+clock()+' &nbsp; ✦ &nbsp; '+countText(kills,'enemy','enemies')+' destroyed</small><h1>'+(win?'The King Has Returned':'The Flagship Has Fallen')+'</h1><p>'+countText(stage,'gate')+' cleared · '+arks.length+' of 3 arks saved'+(win?'<br>'+(arks.length?'Arks in Earth orbit · '+arks.join(' · '):'The landing fleet arrives without the living arks.'):'')+'</p><small>+'+countText(gain,'crown')+' · Treasury '+fleet.crowns+'</small><span>'+(newOrders.length?'Unlocked · '+newOrders.join(' · '):'1 crown at 10 kills · +1 per 50 kills · +3 per gate · +2 per discovery · +1 per ark · +6 for victory')+'</span><nav><button>Royal Shipyard</button><button>New Voyage</button>'+(win?'<button class="plus">'+cycleName(p.cycle+1)+' ›</button>':'')+'</nav><footer>'+(win?'Keep your build and level · Enemy hull ×'+(8+7*p.cycle)+' · Boss hull ×'+(6+5*p.cycle)+' · Faster waves<br>':'')+(temporary?'Session only · Storage unavailable':'Esc · Title Screen')+'</footer>',[()=>shipyard(),start,...(win?[newGamePlus]:[])])
 }
 function needed(){return 5+Math.ceil(level*2.6)}
-const weaponLimit=3
+function weaponLimit(){return p.extraSlot===true?4:3}
 function equipped(){
  const loadout=ranks.map((r,i)=>i).filter(i=>ranks[i]>0&&!fused(i))
  if(p.ascension!=null)loadout.unshift(weapons.length+p.ascension)
  return loadout
 }
 function weaponPool(){
- const full=equipped().length>=weaponLimit
+ const full=equipped().length>=weaponLimit()
  return ranks.map((r,i)=>i).filter(i=>ranks[i]<maxWeaponRank&&(!full||ranks[i]>0))
 }
-const emblems=['culverin','lance','rockets','guard','bells','fire','collection','armor','shield','hull','speed','damage','longbow','sunburst','hullRegen','shieldRegen']
+const emblems=['culverin','lance','rockets','guard','bells','fire','elmo','royalBow','martyr','irons','collection','armor','shield','hull','speed','damage','longbow','sunburst','hullRegen','shieldRegen']
 function miniature(i,ascended=false){
  const mark='<use href="#'+emblems[i]+'"/>'
  return '<svg class="miniature'+(ascended?' ascended':'')+'" aria-hidden="true" viewBox="0 0 100 100" fill="url(#leaf)" stroke="#381b18" stroke-width="2" stroke-linejoin="round">'+
@@ -701,7 +726,7 @@ function upgrade(redraw=false,synthesisRoll=rand(),ascensionRoll=rand(),rollType
  }
  const extra=p.rerolls?'<nav><button>'+(touchMode?'':'R · ')+'Redraw · '+p.rerolls+' left</button></nav>':''
  if(p.rerolls)actions.push(()=>{p.rerolls--;upgrade(bonus?'bonus':true)})
- overlay('draft','<small>'+(bonus?'Captain’s Reward · Free Upgrade':'Royal Admiralty · Level '+level)+' · Equipped '+equipped().length+'/'+weaponLimit+'</small>'+fleetHeading+'<div class="cards">'+cards.join('')+'</div>'+extra,actions)
+ overlay('draft','<small>'+(bonus?'Captain’s Reward · Free Upgrade':'Royal Admiralty · Level '+level)+' · Equipped '+equipped().length+'/'+weaponLimit()+'</small>'+fleetHeading+'<div class="cards">'+cards.join('')+'</div>'+extra,actions)
 }
 onkeydown=e=>{
  const k=e.key.toLowerCase()
@@ -977,7 +1002,7 @@ function steerRocket(s,dt){
 function shoot(from,a,v,dmg,color,life,extra={}){
  const shot={x:from.x,y:from.y,a,v,dmg,color,life,...extra}
  if(!shot.bad){
-  shot.ascended=synthesized[shot.seek?2:shot.shard?4:0]
+  shot.ascended??=synthesized[shot.seek?2:shot.shard?4:0]
   if(shot.seek)shot.trail=[]
   if(shot.pierce)effect(from,shot.ascended?31:19,gold,.14,{flash:true,ascended:shot.ascended})
  }
@@ -1174,6 +1199,7 @@ function collectRelics(){
  })
 }
 function paintGem(g){
+ if(!sparseEffects&&dist(g,p)<Math.min(160,p.radius))halo(g,23,green,.22)
  c.save();c.translate(g.x,g.y);c.scale(1.25,1.25)
  c.beginPath();c.moveTo(0,-8);c.lineTo(5,0);c.lineTo(0,8);c.lineTo(-5,0);c.closePath()
  c.strokeStyle='#001e23';c.lineWidth=3;c.stroke();c.fillStyle='#00bf78';c.fill()
@@ -1182,6 +1208,7 @@ function paintGem(g){
 }
 function paintRelic(g,inFlight=false){
  const [name,color,,icon]=pickupInfo(g.kind)
+ halo(g,82+Math.sin(t*4)*8,color,.36)
  if(g.kind==='upgrade'){
   ring(g,30+3*Math.sin(5*t),'#ffda8738',true)
   box(g.x-17,g.y-23,34,46,'#4a201f')
@@ -1228,7 +1255,8 @@ function weaponDamage(base){return empowered(baseDamage(base))}
 function covers(i,dir){
  const cosine=Math.cos(dir-(p.bank-Math.PI/2))
  return [Math.abs(cosine)<=Math.sin(35*Math.PI/180),cosine>=Math.cos(25*Math.PI/180),
-  Math.abs(cosine)<=Math.SQRT1_2,true,true,cosine<=-Math.cos(65*Math.PI/180)][i]
+  Math.abs(cosine)<=Math.SQRT1_2,true,true,cosine<=-Math.cos(65*Math.PI/180),
+  cosine>=.5,cosine>=Math.cos(Math.PI/18),cosine>=Math.SQRT1_2,Math.abs(cosine)<=Math.SQRT1_2][i]
 }
 const lanceArc=14*Math.PI/180
 function startLance(a,rank){
@@ -1291,6 +1319,7 @@ function fire(dt){
  for(const f of fx)if(f.turn!==undefined)sweepLance(f,Math.min(1,1-(f.life-dt)/f.max))
  ranks.forEach((r,i)=>{
   if(!r||i===3)return
+  if(i>=ELMO){fireArmament(i,r,dt);return}
   const divine=fused(i)?p.ascension:null,mult=ascendedAttack(i)
   const bonus=i===2&&divine!==HOST&&synthesized[2]&&p.charge>=8
   cool[i]=cool[i]>0?cool[i]-dt*attackRate():0
@@ -1415,9 +1444,10 @@ function tick(dt){
  if(!boss)musterCaptain()
  advanceRecall()
  collectRelics()
- const keepRange=ranks[1]?Math.max(1250,weaponRange(1)+50):1250
+ const keepRange=Math.max(1250,ranks[1]?weaponRange(1)+50:0,ranks[BOW]?weaponRange(BOW)+50:0)
  if(!p.clearing&&(!boss||boss.hp>0))foes=foes.filter(e=>e===boss||e.captain!=null||e.frozenUntil>t||dist(e,p)<keepRange)
  if(t>=6&&t-dt<6)announce(briefings[0])
+ if(ranks[IRONS])haulLines(dt)
  fire(dt)
  flyGuards(dt)
  for(const e of foes){
@@ -1435,6 +1465,9 @@ function tick(dt){
    e.y=270-gate()+155+60*Math.sin(movementTime*1.5)
    e.x=480+295*Math.sin(movementTime*.85)
    bombard(e,dt,velocity)
+  }
+  else if(e.hook?.damage&&e.captain==null){
+   e.formation=0;e.vx=e.vy=0
   }
   else if((e.formation-=dt)>0&&d>e.range+40&&d<1180){
    const travel=dt*([185,152,142][k]+t*.04)
@@ -1500,6 +1533,7 @@ function tick(dt){
   const startX=s.x,startY=s.y
   Object.assign(s,polar(s,s.a,s.v*step))
   if(s.bad){
+   if(absorbRound(s)){s.life=0;continue}
    if(synthesized[3]){
     const escort=p.guards?.find(g=>g.ward&&dist(s,g)<17)
     if(escort){escort.ward=false;effect(s,22,blue);s.life=0;continue}
@@ -1521,7 +1555,7 @@ function tick(dt){
    const dx=s.x-startX,dy=s.y-startY
    const u=clamp(((e.x-startX)*dx+(e.y-startY)*dy)/(dx*dx+dy*dy||1),0,1)
    if(Math.hypot(e.x-startX-u*dx,e.y-startY-u*dy)>=e.r+5)continue
-   const damage=empowered(s.dmg)
+   const damage=empowered(s.dmg)*(s.arrow&&s.ascended&&(e.type===3||e.captain!=null)?3:1)
    e.hp-=damage
    if(s.seek){
     const impact={x:startX+u*dx,y:startY+u*dy}
@@ -1536,12 +1570,13 @@ function tick(dt){
    else{s.life=0;break}
   }
  }
+ if(synthesized[IRONS])shareChainDamage()
  shots=shots.filter(s=>s.life>0)
  fx=fx.filter(f=>(f.life-=dt)>0)
  foes=foes.filter(e=>{
   if(e.hp>0)return true
   if(!e.rivalKill)kills++
-  effect(e,e.r*2,colors[e.type])
+  effect(e,e.r*2,colors[e.type],e.type===3?.8:.36,{debris:e.type===3?54:e.captain!=null?26:8})
   if(e.captain!=null){
    for(let j=0;j<9;j++)gems.push({...polar(e,j*Math.PI/4,j===8?0:34),captainDrop:true})
    dropCaptainLoot(e)
@@ -1725,6 +1760,7 @@ function paintPatrol(e){
  if(!e.ram&&e.timer<.45)ring({x:0,y:-r*.63},r*.18,ivory,true)
 }
 function paintEnemyShot(s){
+ if(!sparseEffects||s.ordnance===2)halo(s,s.ordnance===2?31:19,[red,'#ff48b4',amber][s.faction||0],.33)
  const kind=s.ordnance||0,k=s.faction||0
  c.save();c.translate(s.x,s.y);c.rotate(s.a)
  const size=kind===2?1.23:kind===1?1.1:1
@@ -2014,6 +2050,8 @@ function paintCanister(s,time){
  flare(polar(q,s.a+Math.PI,13),5+Math.sin(time*39)*2+u*7,trim)
 }
 function paintRound(s,time){
+ if(!sparseEffects||s.ascended)halo(s,s.canister?47:s.seek?33:25,s.canister||s.seek?amber:s.ascended?violet:gold,.36)
+ if(s.arrow){paintArrow(s,time);return}
  if(s.canister){paintCanister(s,time);return}
  const bright=s.ascended,dir=s.a
  if(s.seek){
@@ -2049,6 +2087,7 @@ function paintRound(s,time){
  }
 }
 function paintBeam(f,u){
+ if(!sparseEffects)for(let j=1;j<8;j++)halo(polar(f,f.beam,j*f.r/8),64,blue,.17*(1-u))
  const end=polar(f,f.beam,f.r),w=1-u
  line(f,end,f.ascended?'#805aff46':'#28bfff42',w*(f.ascended?32:17))
  line(f,end,blue,2+6*w)
@@ -2070,6 +2109,7 @@ function paintPeal(f,u){
  ring(f,r,'#ffdf7e12',true);ring(f,r,gold)
  ring(f,r*.89,'#ffde8588')
  const count=f.ascended?24:12
+ if(!sparseEffects)for(let j=0;j<12;j++)halo(polar(f,j*Math.PI/6,r),38,gold,.26)
  for(let j=0;j<count;j++){
   const a=j*2*Math.PI/count+u*.22
   line(polar(f,a,r*.93),polar(f,a,r),ivory,2)
@@ -2114,7 +2154,22 @@ function paintFire(f,time){
 function paintEffect(f,time){
  const u=clamp(1-f.life/f.max,0,1)
  c.save();c.globalAlpha=1-u
- if(f.interceptor){line(f.interceptor,f,rescueColor,5);line(f.interceptor,f,ivory,2);ring(f,u*f.r,rescueColor)}
+ if(f.flash||f.blast||f.burn||f.eruption||f.bell||f.wings!==undefined||f.beam!==undefined){
+  const beam=f.beam!==undefined
+  halo(f,beam?84:Math.min(350,f.r*1.65),beam?blue:f.color||gold,f.burn?.5:f.bell?.24:.65)
+ }
+ if(f.debris){
+  const reach=f.r*(1-(1-u)**3)
+  halo(f,reach*2,amber,.38)
+  sparks(f,u,f.r*1.4,f.color,f.debris)
+  for(let j=0;j<f.debris;j+=2){
+   const q=polar(f,j*2.4,reach*(.4+.65*Math.sin(j+1)**2))
+   box(q.x,q.y,3,3,j%4?amber:ivory)
+  }
+ }
+ if(f.arcEnd)paintArc(f,f.arcEnd,f.ascended,time,u)
+ else if(f.retort)paintRetort(f,f.retort,f.ascended,u)
+ else if(f.interceptor){line(f.interceptor,f,rescueColor,5);line(f.interceptor,f,ivory,2);ring(f,u*f.r,rescueColor)}
  else if(f.ray!==undefined||f.wings!==undefined||f.eruption)paintSacred(f,u)
  else if(f.blast){
   const r=f.r*(1-(1-u)**3)
@@ -2141,6 +2196,7 @@ function paintEffect(f,time){
  c.restore()
 }
 function paintGuard(q,ascended,screen,time){
+ halo(q,ascended?43:29,ascended?gold:blue,.26)
  const tail=q.bank+Math.PI/2
  for(const side of [-1,1]){
   const engine=polar(q,q.bank,side*3.5)
@@ -2163,14 +2219,14 @@ function paintGuard(q,ascended,screen,time){
 }
 function gallery(i=0){
  overlay('gallery','<nav><button>‹ Previous</button><button>Hear Standard</button><button>Back to Arsenal</button><button>Hear Synthesis</button><button>Next ›</button></nav>',
- [()=>gallery((i+5)%6),()=>globalThis.PilgrimMusic?.fire(i,false),()=>arsenal(returnMode),()=>globalThis.PilgrimMusic?.fire(i,true),()=>gallery((i+1)%6)])
+ [()=>gallery((i+weapons.length-1)%weapons.length),()=>globalThis.PilgrimMusic?.fire(i,false),()=>arsenal(returnMode),()=>globalThis.PilgrimMusic?.fire(i,true),()=>gallery((i+1)%weapons.length)])
  gallery.index=i
 }
 function compareWeapons(time){
  const i=gallery.index
  box(0,0,960,540,'#04091b')
  for(const [x,y,s] of stars)box(x,y,1,1,s>.7?'#727f9d':'#263353')
- label('ROYAL ARSENAL     ✦     '+(i+1)+' / 6',480,38,15)
+ label('ROYAL ARSENAL     ✦     '+(i+1)+' / '+weapons.length,480,38,15)
  for(let n=0;n<2;n++){
   const x=243+474*n,ascended=!!n,q={x,y:280},u=time%1.6/1.6
   label(n?'SYNTHESIS':'STANDARD',x,74,12,n?gold:blue)
@@ -2220,6 +2276,7 @@ function compareWeapons(time){
     if(life>-.32)sparks(mark,-life/.32,65,amber,16)
    }
   }
+  if(i>=ELMO)previewArmament(i,q,u,time,ascended)
   ship({...q,bank:0},3,time)
   c.restore()
  }
@@ -2265,9 +2322,11 @@ let sparseEffects=false
 function draw(){
  sparseEffects=touchMode&&shots.length+fx.length+foes.length>100
  box(0,0,960,540,'#04091b')
+ skyFields.paint()
  for(const [x,y,s] of stars)box(((x-p.x*s*.55)%960+960)%960,((y-p.y*s*.55)%540+540)%540,s>.94?2:1,1,s>.78?'#afc6eb':'#405176')
  const r=18+clamp((270-p.y)/finish,0,1)**2*450
  c.imageSmoothingEnabled=false
+ halo({x:870+r*.46,y:260},r*1.46,blue,.25)
  c.drawImage(earth,870-r*.54,260-r,r*2,r*2)
  c.save();c.translate(480,270);c.scale(zoom,zoom);c.translate(-p.x,-p.y)
  corridor()
@@ -2276,6 +2335,7 @@ function draw(){
  if(boss)dangerZones(boss)
  for(const e of foes){
   if(e!==boss&&!visibleAt(e,110))continue
+  if(e.type===3||e.captain!=null)halo(e,e.r*3.6,colors[e.type],.32)
   hostile(e)
   if(e.burningUntil>t)sparks(e,(t*2)%1,e.r*2,amber,9)
   if(e.frozenUntil>t){
@@ -2290,7 +2350,17 @@ function draw(){
  for(const g of gems)if(Math.abs(p.x-g.x)<=halfViewX+10&&Math.abs(p.y-g.y)<=halfViewY+10)paintGem(g)
  paintRecall()
  for(const g of p.loot)if(Math.abs(g.x-p.x)<halfViewX+90&&Math.abs(g.y-p.y)<halfViewY+70)paintRelic(g)
+ paintArmaments()
  if(p.ascension!=null)paintRegalia()
+ const engine=polar(p,p.bank+Math.PI/2,44)
+ halo(engine,72,blue,.36)
+ if(!calmSky){
+  for(let j=0;j<14;j++){
+   const life=(t*2.5+j*.618)%1
+   const q=polar(engine,p.bank+Math.PI/2+Math.sin(j*19)*.22,life*(32+Math.hypot(p.vx,p.vy)*.22))
+   box(q.x,q.y,3-life*2,4-life*2,j%3?blue:ivory)
+  }
+ }
  if(p.shield>0)ring(p,43,'#69cbff66')
  if(p.ifr<0||Math.floor(t*12)%2)ship(p,4.5)
  if(boss)bossMeter(boss,boss.x-62,boss.y-boss.r-29,124,8)
@@ -2324,9 +2394,9 @@ function draw(){
  if(t<until)label(notice,480,boss?136:p.clearing?103:74,14)
  box(0,505,960,35,'#060a1e');box(0,504,960,1,gold)
  const loadout=equipped()
- for(let slot=0;slot<weaponLimit;slot++){
+ for(let slot=0;slot<weaponLimit();slot++){
   const i=loadout[slot]
-  label(i===undefined?'◇   Open Weapon Slot':i>=weapons.length?'✦ '+ascensions[i-weapons.length].name+' ✦':(synthesized[i]?recipes[i][0]+' ✦':weapons[i][0]+'   '+ranks[i]+'/'+maxWeaponRank),160+320*slot,527,14,i===undefined?'#96a4c0':gold)
+  label(i===undefined?'◇   Open Weapon Slot':i>=weapons.length?'✦ '+ascensions[i-weapons.length].name+' ✦':(synthesized[i]?recipes[i][0]+' ✦':weapons[i][0]+'   '+ranks[i]+'/'+maxWeaponRank),(slot+.5)*960/weaponLimit(),527,14,i===undefined?'#96a4c0':gold)
  }
  if(t<p.synthesisUntil)label('✦  Synthesis · '+p.synthesisNotice,480,445,14)
  if(boss)bossBanner(boss)

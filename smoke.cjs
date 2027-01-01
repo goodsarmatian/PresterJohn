@@ -2,12 +2,12 @@
 const fs = require('node:fs')
 const vm = require('node:vm')
 const assert = require('node:assert/strict')
-const buttons = Array.from({length:12},()=>({}))
+const buttons = Array.from({length:18},()=>({}))
 const ctx = new Proxy({}, {get:()=>()=>{}})
 const el = {getContext:()=>ctx,querySelectorAll:()=>buttons}
 const env = {assert, buttons, document:{querySelector:()=>el,createElement:()=>el},
   requestAnimationFrame(){},onkeydown:null,onkeyup:null,onblur:null}
-const game = ['ascension.js','game.js'].map(file=>fs.readFileSync(__dirname+'/'+file,'utf8')).join('\n')
+const game = ['ascension.js','armory.js','atmosphere.js','game.js'].map(file=>fs.readFileSync(__dirname+'/'+file,'utf8')).join('\n')
 vm.runInNewContext(game+`
 assert.equal(state,'cover')
 assert.equal(scoreState()[0],0)
@@ -33,7 +33,7 @@ assert.equal(scoreState()[0],6)
 end(true)
 assert.equal(scoreState()[0],7)
 home()
-for(let i=0;i<6;i++){
+for(let i=0;i<weapons.length;i++){
  gallery(i)
  for(const time of [0,.13,.52,1.1,1.59])compareWeapons(time)
 }
@@ -828,7 +828,7 @@ start()
 assert.ok(!covers(0,-Math.PI/2)&&covers(0,0)&&covers(0,Math.PI)&&!covers(0,Math.PI/2))
 assert.ok(covers(2,0)&&!covers(2,-Math.PI/2))
 assert.ok(covers(5,Math.PI/2)&&!covers(5,-Math.PI/2))
-for(let i=0;i<6;i++){
+for(let i=0;i<weapons.length;i++){
  start()
  ranks[i]=10
  const s=systems[recipes[i][1]]
@@ -846,7 +846,7 @@ for(let i=0;i<6;i++){
  buttons[0].onclick()
  assert.ok(synthesized[i]&&warrants===0)
  const q=enemy(0)
- Object.assign(q,polar(p,[Math.PI/2,0,Math.PI/2,0,0,Math.PI][i]-Math.PI/2,120))
+ Object.assign(q,polar(p,[Math.PI/2,0,Math.PI/2,0,0,Math.PI,0,0,0,Math.PI/2][i]-Math.PI/2,120))
  fire(.01)
  draw()
  arsenal('pause')
@@ -1109,5 +1109,75 @@ assert.ok(panel.innerHTML.includes('6 / 6 discovered'))
  assert.equal(enemy(0).hp,11)
 }
 
+{
+ store.clear();fleet=null;temporary=false;starter=0;start()
+ const old=JSON.parse(snapshot())
+ old.ranks.length=old.cool.length=old.evolved.length=6
+ delete old.p.extraSlot
+ fleet.crowns=999;saveFleet()
+ assert.equal(unlockBattery(),false)
+ fleet.crowns=1000;saveFleet();shipyard();buttons[9].onclick()
+ assert.equal(fleetRecord().crowns,0)
+ assert.equal(fleetRecord().extraSlot,true)
+ fleet.crowns=1000;saveFleet()
+ assert.equal(unlockBattery(),false)
+ assert.equal(fleetRecord().crowns,1000)
+ restore(old)
+ assert.equal(weaponLimit(),3)
+ for(const list of [ranks,cool,synthesized])assert.equal(list.length,10)
+ start()
+ assert.equal(weaponLimit(),4)
+ ranks.fill(0);ranks[6]=ranks[7]=ranks[8]=1
+ assert.ok(weaponPool().includes(9))
+ ranks[9]=1
+ assert.ok(!weaponPool().includes(0))
+ restore(JSON.parse(snapshot()));draw()
+ assert.equal(equipped().length,4)
+ end(true);buttons[2].onclick()
+ assert.equal(weaponLimit(),4)
+ assert.equal(equipped().length,4)
+ const mount=id=>{start();spawn=999;ranks.fill(0);ranks[id]=10;synthesized[id]=true}
+ const dummy=(x,y)=>Object.assign(enemy(1),{x:p.x+x,y:p.y+y,hp:10000,frozenUntil:t+20})
+ mount(ELMO)
+ dummy(0,-160);dummy(-170,-160);dummy(170,-160);dummy(0,330)
+ fire(.01);draw()
+ assert.equal(foes.filter(e=>e.hp<10000).length,3)
+ assert.equal(fx.filter(f=>f.arcEnd).length,3)
+ mount(BOW)
+ dummy(0,-150).captain=0;dummy(0,-250)
+ fire(.5);p.bank=.3;fire(.01)
+ assert.ok(p.draw<.1)
+ p.bank=0;fire(1)
+ assert.ok(shots[0].arrow)
+ restore(JSON.parse(snapshot()));state='play'
+ for(let n=0;n<5;n++)tick(.04)
+ assert.ok(foes[1].hp<10000)
+ assert.equal(10000-foes[0].hp,3*(10000-foes[1].hp))
+ mount(MARTYR)
+ dummy(0,-140);dummy(0,-280);dummy(140,0)
+ assert.ok(!absorbRound({x:p.x,y:p.y+80,a:-Math.PI/2}))
+ assert.ok(absorbRound({x:p.x,y:p.y-80,a:Math.PI/2}))
+ fire(.01);draw()
+ assert.equal(foes.filter(e=>e.hp<10000).length,2)
+ mount(IRONS)
+ dummy(240,0).frozenUntil=0;dummy(-240,0).frozenUntil=0
+ fire(.01);restore(JSON.parse(snapshot()));draw()
+ haulLines(.05)
+ assert.ok(dist(p,foes[0])<240)
+ foes[0].hp-=100;shareChainDamage();shareChainDamage()
+ assert.equal(foes[1].hp,9968)
+ dummy(115,0);t+=.2;haulLines(.2)
+ assert.ok(foes[2].hp<10000)
+ for(const id of [ELMO,BOW,MARTYR,IRONS]){
+  mount(id)
+  const target=dummy(id===IRONS?275:0,id===IRONS?0:-300)
+  target.frozenUntil=0;flightPlan(target,1,1)
+  if(id===BOW)p.draw=.99
+  if(id===MARTYR)p.wardPower=1
+  for(let n=0;n<32;n++)tick(1/60)
+  assert.ok(target.hp<10000,weapons[id][0])
+  draw()
+ }
+}
 `,env)
 console.log('Voyage smoke test passed')

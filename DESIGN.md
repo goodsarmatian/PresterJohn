@@ -1,6 +1,6 @@
 # Pilgrim’s Path — weapons and voyage
 
-Three weapons at a time. Choose a starter before launch. Weapon rank X, matching system rank III and a gatekeeper warrant unlock a single 25% roll per draw. A successful roll offers one Synthesis weapon in place of a weapon card. An eligible pinned recipe takes priority, otherwise the game picks a random eligible recipe. Choosing the card spends one warrant and preserves the weapon slot. Pinning favors the weapon until rank X and offers its missing system on even levels. The player can take another card.
+Equip three weapons, or four after buying the permanent Fourth Weapon Slot for 1,000 crowns before launch. Choose a starter before launch. Weapon rank X, matching system rank III and a gatekeeper warrant unlock a single 25% roll per draw. A successful roll offers one Synthesis weapon in place of a weapon card. An eligible pinned recipe takes priority, otherwise the game picks a random eligible recipe. Choosing the card spends one warrant and preserves the weapon slot. Pinning favors the weapon until rank X and offers its missing system on even levels. The player can take another card.
 
 | Weapon | Coverage | System | Synthesis |
 | --- | --- | --- | --- |
@@ -10,6 +10,10 @@ Three weapons at a time. Choose a starter before launch. Weapon rank X, matching
 | Royal Guard | Intercept 360° | Hull integrity | Guards strike once per sortie and return to the flagship to rearm. The Iron Procession adds three forward escorts to block shots. Each takes two seconds to recover. Guards also block one shot on the way home after a hit. Base flight speed is 590 units per second. |
 | Cathedral Bells | Pulse 360° | Shield capacity | The Great Peal reflects up to sixteen 24-damage shards along incoming trajectories. The pulse briefly stuns and repels ordinary ships. |
 | Greek Fire | Stern 130° · 440 units | Damage reduction | The Sea of Fire launches three timed canisters. The two outer fires each deal 55% damage. |
+| Saint Elmo’s Fire | Bow 120° · 530 units | AoE radius | Lightning jumps between nearby ships. Divine Judgment forks at each strike, hitting up to 15 targets. |
+| Royal Longbow | Bow 20° · 1,350 units | Weapon range | Hold a steady heading to charge a piercing arrow. Goliath’s Bane deals triple damage to captains and gatekeepers. |
+| Martyr’s Shield | Bow 90° · 680 units | Shield regeneration | Block incoming rounds within 84 units to charge a counterattack. The Aegis fires through formations. |
+| Grappling Irons | Two 90° broadsides · 440 units | Damage reduction | Drag ships into collisions. The Leviathan hooks up to three per flank and spreads 32% of each hit to the other linked ships. |
 
 The Culverins can engage both flanks at once, with a 0.185 to 0.09 second base cooldown. The Solar Lance rewards lining up formations ahead. The guards and bells trade reach for coverage. Rockets can engage both flanks. Greek Fire launches a canister at the target’s position. After flying at 540 units per second it hangs for 0.42 seconds and ignites a 98-unit radius for 2.8 seconds. Firing arcs are listed in the Arsenal and on upgrade cards. The combat view omits aim guides.
 
