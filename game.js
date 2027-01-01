@@ -127,7 +127,8 @@ function setCourse(short){
 setCourse(false)
 // Match each gate to a faction score and attack family.
 const gateStyles=[0,1,2,3,4,2,0,1,2,3,2,5]
-function gateStyle(){return sectors===originalSectors?stage:gateStyles[stage]}
+function gateStyle(){return gateStyles[gateId()]}
+function gateId(){return sectors===originalSectors&&stage===5?11:stage}
 function logIndex(){return sectors===originalSectors||stage<5?stage:stage===campaign.length-1?5:stage+1}
 
 let stage,entered,route,discoveries,inside,logbook
@@ -438,6 +439,10 @@ function navigation(dt){
  }
 }
 function defeatBoss(){
+ const id=gateId()
+ const {x,y,a,r}=boss
+ p.gatefall={id,x,y,a,r,at:t,late:sectors===campaign&&stage>=5,hp:0,maxHp:1,timer:0}
+ globalThis.PilgrimMusic?.fire('fall'+id,false,x-p.x)
  boss=null
  p.clearing=true
  p.hp=p.maxHull
@@ -1730,6 +1735,7 @@ function rocketBlast(q,primary,ascended,damage){
 }
 function tick(dt){
  t+=dt;p.ifr-=dt
+ if(p.gatefall&&t-p.gatefall.at>=fallTime)delete p.gatefall
  p.orbit+=dt*2.15*(1+p.speed/100)
  if(p.hp>0)p.hp=Math.min(p.maxHull,p.hp+dt*p.hullRegen)
  p.shield=Math.min(p.maxShield,p.shield+dt*(p.shieldRegen+(p.ifr<-4?1.6:0)))
@@ -1876,7 +1882,7 @@ function tick(dt){
  foes=foes.filter(e=>{
   if(e.hp>0)return true
   if(!e.rivalKill)kills++
-  effect(e,e.r*2,colors[e.type],e.type===3?.8:.36,{debris:e.type===3?54:e.captain!=null?26:8})
+  if(e!==boss)effect(e,e.r*2,colors[e.type],.36,{debris:e.captain!=null?26:8})
   if(e.captain!=null){
    for(let j=0;j<9;j++)gems.push({...polar(e,j*Math.PI/4,j===8?0:34),captainDrop:true})
    dropCaptainLoot(e)
@@ -1902,6 +1908,7 @@ function tick(dt){
   if(!foes.length)breach()
  }else if(stage<sectors.length&&(spawn-=dt)<=0&&foes.length<120)sendWave()
  if(stage===sectors.length&&dist(p,world(finish))<95)return end(true)
+ if(p.gatefall)return // Keep the battlefield visible before opening a card draft.
  if(!p.recall&&p.freeUpgrades>0){
   p.freeUpgrades--
   upgrade('bonus')
@@ -1985,14 +1992,183 @@ const bossPlates=[
  ['221830 49324d 93616b fbc272 ff4238 fff7c3',[
  '44','11..44','55..11...44','11..33...11','55..33...33','11..11...33','44..44...11','34.4334.4334','23.3223.3223','13.3113.3773','23.3223.3223.44','3444334443344334','4111111111111224','1321432143211554','2351122122111224','3565123113111114','2351122122111224','1321432143211554','4111111111111224','3444334443344334','23.3223.3223.44','13.3773.3773','23.3223.3223','34.4334.4334','44..11...11','11..55...55','55..55...55','55...5....5','.5']]
 ]
-function flagship(e){
- const [inks,rows]=bossPlates[gateStyle()],palette=['',...inks.split(' ').map(hex=>'#'+hex)]
+// Gatekeepers can die on the last frame of a sector. Keep the old hull and
+// pose in the save, and rebuild its bitmap only on first draw or reload.
+const fallTime=1.65
+let wreckTile,paintedWreck
+function paintGatefall(w){
+ const {id}=w,u=clamp((t-w.at)/fallTime,0,1),o={x:0,y:0}
+ if(w!==paintedWreck){
+  wreckTile=document.createElement('canvas')
+  wreckTile.width=wreckTile.height=192
+  const g=wreckTile.getContext('2d')
+  g.translate(96,96)
+  flagship(w,g,id,w.late)
+  paintedWreck=w
+ }
+ const ink=['#ff622d','#70eaff','#ffc553','#ff2548','#b1aaff','#52ffcf',
+  '#ff431b','#c388ff','#68ffee','#ff9972','#ffe570','#87daff'][id]
+ const tau=2*Math.PI,travel=calmSky?.33:1
+ const age=(delay,len)=>clamp((u-delay)/len,0,1)
+ const split=1-(1-age(.13,.62))**2,fade=1-age(.38,.47)
+ const at=(a,d)=>polar(o,a,d)
+ function stroke(a,b,width=3,color=ink){line(a,b,color,width)}
+ function arc(q,radius,a,b,width,color=ink){
+  c.beginPath();c.arc(q.x,q.y,radius,a,b);c.strokeStyle=color;c.lineWidth=width;c.stroke()
+ }
+ function flare(q,size){
+  halo(q,size*3,ink,.88)
+  ring(q,size,ink,true);ring(q,size*.55,ivory,true)
+ }
+ c.save();c.translate(w.x,w.y);c.rotate(w.a+Math.PI/2)
+ c.globalAlpha=1-age(.62,.38)
+ halo(o,145,ink,.65)
+ // Separate the actual armor along the fracture lines.
+ const [cols,rows]=[[2,1],[5,1],[2,1],[1,3],[3,3],[2,1],[1,2],[4,1],[3,1],[1,5],[2,2],[2,4]][id]
+ for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){
+  const width=150/cols,height=150/rows,x=(i+.5)*width-75,y=(j+.5)*height-75
+  const turn=(i+j)%2?1:-1
+  c.save();c.globalAlpha*=fade
+  c.translate(x,y)
+  if(id===6||id===7){
+   c.translate(-x*split,-y*split);c.rotate(turn*split*travel*2)
+   c.scale(1-.95*split,1-.95*split)
+  }else{
+   const drift=split*travel
+   c.translate(drift*(x*.83+turn*8),drift*(y*.7+(id===5?78:turn*9)))
+   c.rotate(turn*drift*(id===0?1.25:.48))
+  }
+  c.drawImage(wreckTile,21+i*width,21+j*height,width,height,-width/2,-height/2,width,height)
+  c.restore()
+ }
+ c.scale(travel,travel)
+ switch(id){
+  case 0: // The Harrower sheds two burning wings, feather by feather.
+   for(const side of [-1,1])for(let i=0;i<8;i++){
+    const v=age(i*.045,.63),a=-1.17+i*.2
+    if(v>=1)continue
+    const q={x:side*(32+v*(170-i*12)),y:Math.sin(a)*125*v+55*v*v}
+    stroke({x:q.x-side*32*(1-v),y:q.y+35},q,8*(1-v)+1)
+    flare(q,8*(1-v))
+   }
+   break
+  case 1: // Foundry vents molten slag between shearing press plates.
+   for(let i=-2;i<=2;i++){
+    const v=age((i+2)*.09,.62),h=175*Math.sin(Math.PI*v),x=i*27
+    stroke({x,y:-h},{x,y:h},11*(1-v)+1)
+    stroke({x,y:-h},{x,y:h},4,'#fff1bf')
+    for(const side of [-1,1])flare({x,y:side*h},10*(1-v))
+   }
+   break
+  case 2: // The Admiral's gilded crescent breaks along its equator.
+   for(const side of [-1,1]){
+    const q={x:side*split*85,y:0},a=side>0?0:Math.PI
+    for(let i=-3;i<=3;i++){
+     const b=a+i*.37
+     arc(q,60+u*45,b-.18+u*.16,b+.18-u*.16,9,ink)
+     flare(polar(q,b,60+u*45),5)
+    }
+   }
+   break
+  case 3: // Red Prince — the five points of a crown go up in flame.
+   for(let i=-2;i<=2;i++){
+    const v=age(Math.abs(i)*.09,.72),q={x:i*(34+25*v),y:-45-v*(145-i*i*24)}
+    if(v<=0||v>=1)continue
+    stroke({x:i*24,y:30-v*72},q,14*(1-v)+1)
+    if(v<=0||v>=1)continue
+    stroke({x:i*24,y:30-v*72},q,3,ivory);flare(q,13*(1-v))
+   }
+   break
+  case 4: // Lunar Fortress — concentric ramparts fracture into drifting blocks.
+   for(let j=0;j<3;j++)for(let i=0;i<12;i++){
+    const v=age(j*.12,.75),a=i*tau/12+(j%2?1:-1)*v*.66
+    arc(o,34+j*17+v*(95+25*Math.cos(i*7)),a,a+.48-v*.27,12-9*v,j===1?ivory:ink)
+   }
+   break
+  case 5: // Corsair Queen's twin broadsides cross like scimitars.
+   for(const side of [-1,1]){
+    const q={x:side*70,y:0},a=(side>0?Math.PI:0)+side*(split*3-1.5)
+    for(let i=0;i<14;i++){
+     const b=a-side*i*.1
+     arc(q,98,b-.06,b+.06,15-i,i<4?ivory:ink)
+    }
+    flare(polar(q,a,98),11)
+   }
+   break
+  case 6: // Maw of Dis turns inward, dragging a spiral of embers with it.
+   for(let j=0;j<3;j++)for(let i=0;i<18;i++){
+    const v=(i/18+u*1.6)%1
+    const q=at(j*tau/3+v*2+u*3,184*(1-v)*(1-u))
+    box(q.x-4,q.y-4,8,8,i%3?ink:ivory)
+   }
+   ring(o,65*(1-u),'#100519',true);arc(o,65*(1-u),0,tau,5)
+   break
+  case 7: // The Orrery loses its planets as its orbital planes unwind.
+   for(let i=0;i<3;i++){
+    c.save();c.rotate(i*Math.PI/3+u*.7);c.scale(1,.39)
+    const d=62+45*u+i*20,a=i*2+u*(i%2?-7:7)
+    arc(o,d,a+split*2,a+tau-split*2,4)
+    c.restore()
+    const q=at(a,d+age(.43,.57)*100);q.y*=.39
+    c.save();c.rotate(i*Math.PI/3+u*.7);flare(q,11);c.restore()
+   }
+   break
+  case 8: // The Vizier's string of pearls snaps and scatters.
+   for(let i=0;i<15;i++){
+    const a=i*tau/15,v=age(i*.031,.55),d=72+v*v*123
+    if(v>=1)continue
+    if(!v)arc(o,72,a,a+tau/15,3,gold)
+    flare(at(a+v*.51,d),9+7*Math.sin(v*Math.PI)-7*v)
+   }
+   break
+  case 9: // Bell Eater — three tolls buckle the hull in successive waves.
+   for(let i=0;i<3;i++){
+    const v=age(i*.21,.58)
+    if(v>0&&v<1){
+     arc(o,187*v,0,tau,16*(1-v),i===1?ivory:ink)
+     sparks(o,v,175,ink,24)
+    }
+   }
+   break
+  case 10: // Star Citadel collapses into an eight-pointed star.
+   c.rotate(split*.39)
+   for(let i=0;i<8;i++){
+    const a=i*tau/8,d=(i%2?117:195)*Math.sin(Math.PI*u)
+    const tip=at(a,d)
+    for(const side of [-1,1])stroke(at(a+side*.39,d*.29),tip,5)
+    stroke(o,tip,3,ivory)
+   }
+   break
+  case 11: // Last Battery — gun banks blow in pairs before the core goes.
+   for(let i=0;i<4;i++)for(const side of [-1,1]){
+    const v=age(i*.105,.44),q={x:side*(42+v*185),y:(i-1.5)*(24+v*54)}
+    if(v<=0||v>=1)continue
+    stroke({x:side*24,y:(i-1.5)*24},q,9*(1-v)+1)
+    flare(q,17*(1-v))
+   }
+   if(u>.47){
+    const v=age(.47,.53)
+    arc(o,230*Math.sqrt(v),0,tau,10*(1-v)+1,ivory)
+    sparks(o,v,260,gold,44)
+   }
+   break
+ }
+ const burst=age(id===11?.47:id===6?.56:.15,.43)
+ if(burst>0&&burst<1){
+  sparks(o,burst,135,ink,18)
+  flare(o,Math.sin(Math.PI*burst)*(id===11?57:28))
+ }
+ c.restore()
+}
+function flagship(e,cx=c,id=gateId(),late=sectors===campaign&&stage>=5){
+ const box=(x,y,w,h,color)=>{cx.fillStyle=color;cx.fillRect(Math.round(x),Math.round(y),w,h)}
+ const [inks,rows]=bossPlates[gateStyles[id]],palette=['',...inks.split(' ').map(hex=>'#'+hex)]
  const phase=bossPhase(e),pulse=Math.sin(t*(4+phase*2))
  palette[7]=phase===1?palette[2]:pulse>0?'#ff5834':palette[4]
  if(pulse>.8)palette[5]=palette[6]
  // Gatekeepers carry expanding flank batteries and a revolving phase indicator.
- const k=sectors[stage][2],ink=livery[k],late=stage>=5&&sectors===campaign
- const mounts=late?2+stage%3:2
+ const k=campaign[id][2],ink=livery[k]
+ const mounts=late?2+id%3:2
  for(const side of [-1,1]){
   for(let j=0;j<mounts;j++){
    const x=side*(e.r-7+j*3),y=(j-(mounts-1)/2)*16
@@ -2006,23 +2182,23 @@ function flagship(e){
  }
  if(late){
   palette[3]=ink[3];palette[4]=ink[4]
-  const span=stage===10?46:stage===8?32:stage===5?23:38
+  const span=id===10?46:id===8?32:id===5?23:38
   for(const side of [-1,1]){
-   c.save();c.translate(side*span,stage%2?24:-24);c.rotate(side*.44)
-   c.drawImage(patrolArt[7+2*k+stage%2],-24,-24,48,48);c.restore()
+   cx.save();cx.translate(side*span,id%2?24:-24);cx.rotate(side*.44)
+   cx.drawImage(patrolArt[7+2*k+id%2],-24,-24,48,48);cx.restore()
   }
  }
  const pixel=2*e.r/25
- c.scale(pixel,pixel)
- c.translate(-.5,-rows.length/2)
+ cx.scale(pixel,pixel)
+ cx.translate(-.5,-rows.length/2)
  for(let y=0;y<rows.length;y++){
   const row=rows[y]
   for(let x=0;x<row.length;x++){
    const ink=palette[row[x]]
    if(!ink)continue
-   c.fillStyle=ink
-   c.fillRect(x,y,1.04,1.04)
-   if(x)c.fillRect(-x,y,1.04,1.04)
+   cx.fillStyle=ink
+   cx.fillRect(x,y,1.04,1.04)
+   if(x)cx.fillRect(-x,y,1.04,1.04)
   }
  }
 }
@@ -2688,6 +2864,7 @@ function draw(){
  corridor()
  if(p.order===1)paintFleet()
  for(const f of fx)if(f.wake||f.burn)paintEffect(f,t)
+ if(p.gatefall)paintGatefall(p.gatefall)
  if(boss)dangerZones(boss)
  else if(p.pursuit?.marks.length)dangerZones(p.pursuit)
  for(const e of foes){

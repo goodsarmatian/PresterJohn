@@ -378,7 +378,7 @@ for(let mask=0;mask<16;mask++){
  restore(JSON.parse(snapshot()));resume()
  assert.equal(p.armor,15)
  navigation(0);assert.equal(boss.maxHp,22800)
- boss.hp=0;tick(.01);assert.equal(stage,6)
+ boss.hp=0;tick(.01);assert.equal(stage,6);assert.equal(p.gatefall.id,11);draw()
  resume();p.y=270-finish;tick(.01);assert.equal(state,'end')
  start();assert.equal(leg,12600)
 }
@@ -969,6 +969,16 @@ for(let i=0;i<sectors.length;i++){
  tick(.01)
  assert.equal(stage,i+1)
  assert.equal(warrants,i+1)
+ assert.equal(p.gatefall.id,i)
+ assert.equal(state,'play')
+ restore(JSON.parse(snapshot()));resume()
+ for(const u of [0,.12,.28,.53,.71,.93]){
+  t=p.gatefall.at+u*fallTime
+  draw()
+ }
+ t=p.gatefall.at+fallTime
+ tick(.01)
+ assert.ok(!p.gatefall)
  if(state==='draft')buttons[0].onclick()
 }
 assert.equal(arks.length,3)
@@ -1441,6 +1451,16 @@ const context={currentTime:0,state:'running',createGain:makeNode,createBufferSou
 const mixer=audio.install(context)
 mixer.play('blast');mixer.play('foundering')
 assert.deepEqual(buffers.at(-1).data,audio.samples('foundering'))
+const falls=new Set()
+for(let i=0;i<12;i++){
+ const key='fall'+i
+ mixer.play(key)
+ const voice=audio.samples(key)
+ assert.deepEqual(buffers.at(-1).data,voice)
+ assert.ok(voice.every(Number.isFinite)&&voice.some(v=>v>.1))
+ falls.add(Buffer.from(voice.buffer).toString('base64'))
+}
+assert.equal(falls.size,12)
 const voices=new Set()
 for(let i=0;i<=25;i++){
  const voice=audio.samples(i)

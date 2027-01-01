@@ -90,6 +90,19 @@ globalThis.PilgrimFX=(()=>{
   prince:[[0,.56,87,326,.51,.28,.052],[.06,.41,312,61,.52,.37]],
   fortress:[[0,.42,162,83,.55,.07],[.023,.25,988,327,.36,0],[.15,.27,724,240,.36,0]],
   battery:[[0,.51,307,46,.68,.15],[.016,.36,1784,201,.28,.13],[.12,.26,391,62,.39,.3]],
+  // Gatekeeper ruptures follow campaign order. Times match the hull animation.
+  fall0:[[0,.76,440,67,.62,.6],[.2,.75,630,63,.48,.76],[.36,1.14,140,36,.82,.4]],
+  fall1:Array.from({length:5},(_,i)=>[i*.15,.6,660-i*85,55,.66,.47]),
+  fall2:[[0,1.46,554,371,.4,.06],[.04,1.39,560,350,.42,.08],[.31,1,190,42,.84,.57]],
+  fall3:[[0,.53,89,515,.55,.32],[.17,.58,105,761,.46,.43],[.33,1.21,318,33,.92,.64]],
+  fall4:Array.from({length:6},(_,i)=>[i*.14,.62,840-i*105,98,.54,i%2?.12:.72]),
+  fall5:[[0,.61,120,1660,.48,.76],[.22,.59,1610,120,.54,.67],[.49,.97,162,40,.8,.4]],
+  fall6:[[0,.97,840,45,.7,.15,.35],[0,.94,49,311,.48,.42,.4],[.93,.7,152,32,.99,.7]],
+  fall7:[[0,1.27,450,68,.46,.09],[.08,1.21,285,990,.36,.09],[.31,1.27,172,38,.78,.52]],
+  fall8:Array.from({length:15},(_,i)=>[i*.051,.53,1460-i*69,370-i*21,.4,.09]),
+  fall9:[0,.35,.7].flatMap(at=>[[at,.93,153,146,.69,.08],[at,.65,403,389,.37,.14]]),
+  fall10:[[0,.67,154,1290,.42,.17],[.33,1.14,1750,336,.32,.36],[.38,1.22,135,33,.79,.46]],
+  fall11:[...[0,.17,.35,.52].map(at=>[at,.38,319,54,.52,.76]),[.78,.86,173,30,.95,.44],[.78,.7,1240,78,.71,.87]],
   // Engine spin-down, deck ruptures and the final shockwave.
   foundering:[[0,.85,310,32,.42,.21],[0,.43,235,43,.68,.75],
    [.22,.39,441,103,.51,.84],[.47,.48,328,51,.55,.64],[.65,.25,108,1350,.33,.24],
@@ -157,7 +170,7 @@ globalThis.PilgrimFX=(()=>{
   }
   let enemyNext=0,sequence=0
   function play(key,high=false,x=0,distance=0){
-   const now=ctx.currentTime,loss=key==='foundering',enemy=typeof key==='string'&&!loss
+   const now=ctx.currentTime,loss=key==='foundering'||typeof key==='string'&&key.startsWith('fall'),enemy=typeof key==='string'&&!loss
    if(ctx.state!=='running'||distance>690||now<(next.get(key)||0)||enemy&&now<enemyNext)return
    if(enemy)enemyNext=now+.115
    next.set(key,now+(enemy?.32:key>=player.length?[.44,.29,.72,.9,.43,.084,.34,.61,.56,.63,.57,1.97,.28,.73,.8,1][key-player.length]:key===3?.22:.065))
