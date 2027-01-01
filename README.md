@@ -8,7 +8,7 @@ On a phone or tablet, turn the screen sideways. Move with the left stick. Hold a
 
 - WASD, arrows or drag to move. The flagship turns toward your steering input while its momentum carries it through turns. Full thrust takes 0.42 seconds. Release thrust to coast to rest in 0.78 seconds or hold Space to brake in 0.14 seconds. Use Q and E to turn the helm.
 - Collect green diamonds. Choose one card with 1–4 or a click. Start with three weapon slots. The Royal Shipyard can unlock a fourth. Ship systems take no slots.
-- P or Escape pauses. Save from pause and load from pause or the title. Three manual slots use this browser’s local storage. Use the same browser profile and file location. Clearing browser data can remove saves. A window that blocks storage can still play.
+- P or Escape pauses. Save from pause and load from pause or **Continue Voyage**. Open **Chronicles** on the title screen to reread recovered logs. Three manual slots use this browser’s local storage. Use the same browser profile and file location. Clearing browser data can remove saves. A window that blocks storage can still play.
 - Open Royal Arsenal → Compare animations to see all ten standard and Synthesis attacks side by side. Open Royal Arsenal before launch to select the starting weapon. During a voyage, open it from pause to pin a recipe. With a weapon at rank X, its matching system at rank III or higher and a boss warrant in hand, each level-up or redraw has a 25% chance to offer one gold Synthesis card. A qualifying pinned recipe takes priority. Picking that card spends one warrant and upgrades the weapon in its current slot. Passing keeps the warrant.
 
 Bombay Rockets keep their assigned target until it dies or leaves play. They can then turn in any direction to acquire another living enemy, with their original flight time remaining. Royal Culverins fire only to port and starboard, up to 340 units. The Solar Lance sweeps 14° forward up to 1,100 units, hitting each hull once per attack. Greek Fire launches a canister up to 440 units astern. It floats at the original target position for 0.42 seconds before bursting. Its Synthesis weapon fires a fan of three timed canisters.
@@ -119,11 +119,11 @@ Each system caps at ten ranks. See [the combat design](DESIGN.md) for the Synthe
 
 ## Development
 
-The classic browser script game.js owns simulation, menus and canvas rendering. index.html sets the 960 × 540 display and styles. concept.png supplies the cover art. Run **node smoke.cjs** with Node 18+ for headless logic checks. They use a stub display and storage and do not assess live browser rendering or game balance.
+The classic browser script game.js owns simulation, menus and canvas rendering. index.html sets the 960 × 540 display and styles. title.js and title.css animate the original Earth, flagship and wordmark layers. Run **node smoke.cjs** with Node 18+ for headless logic checks. They use a stub display and storage and do not assess live browser rendering or game balance.
 
 ## Adaptive soundtrack
 
-Start the voyage or select Play audio on the title screen. Press **M** to mute or unmute all game audio. The title, pause and ending screens have independent Chant, Space and Weapons sliders and a link to the [standalone player](soundtrack/index.html). Volume and mute persist when browser storage is available.
+The opening plays once per browser and skips automatically with reduced motion. Click, tap or press a key to skip. If the browser blocks sound until your first interaction, choose **Settings → Replay Opening** to hear the bell and the title chant. Press **M** to mute or unmute all game audio. Settings, pause and ending screens have independent Chant, Space and Weapons sliders and a link to the [standalone player](soundtrack/index.html). Volume and mute persist when browser storage is available.
 
 Compare standard and Synthesis firing sounds under Royal Arsenal → Compare animations. Weapon sounds play per volley. Enemy sounds have distance attenuation and a shared rate limit. The Space layer mixes two slowly shifting stereo textures independently of the score. Ambience and weapons are exclusive to game playback.
 

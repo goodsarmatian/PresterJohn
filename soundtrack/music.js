@@ -64,9 +64,44 @@ globalThis.PilgrimMusic=(()=>{
   current={id,gains,sources,bus,started:at,length:buffers[0].duration}
   mix();controls()
  }
+ // Non-musical metal transients. Ring once on entry when audio is allowed.
+ let opening=false,bellPending=false,lastTick=-1
+ function metal(parts,decay,level){
+  if(!ctx||ctx.state!=='running'||away||muted)return
+  const at=ctx.currentTime
+  for(const [hz,gain] of parts){
+   const node=ctx.createOscillator(),env=ctx.createGain()
+   node.frequency.value=hz
+   env.gain.setValueAtTime(0,at)
+   env.gain.linearRampToValueAtTime(level*gain,at+.008)
+   env.gain.exponentialRampToValueAtTime(.00001,at+decay)
+   node.connect(env);env.connect(master);node.start(at);node.stop(at+decay+.02)
+  }
+ }
+ function glint(){
+  if(!ctx||ctx.currentTime-lastTick<.09)return
+  lastTick=ctx.currentTime
+  metal([[1187,1],[2151,.48],[3633,.23]],.18,.078)
+ }
+ function overture(on){
+  if(on===opening)return
+  opening=on;bellPending=on
+  if(on){
+   desired=0
+   wake()
+   if(current)adjust(current.bus.gain,.03,.07)
+  }else{
+   if(current)adjust(current.bus.gain,1,.56)
+   select()
+  }
+ }
  function select(){
   if(!ctx||muted||away||ctx.state!=='running')return
-  if(current?.id===desired){pending=null;return}
+  if(bellPending){
+   bellPending=false
+   metal([[68,1],[136,.78],[163,.49],[205,.36],[277,.36],[385,.16],[562,.12],[794,.08]],5.4,.52)
+  }
+  if(opening||current?.id===desired){pending=null;return}
   if(pending?.id===desired)return
   const id=desired
   if(cache.has(id)){pending=null;crossfade(id,cache.get(id));return}
@@ -146,7 +181,7 @@ globalThis.PilgrimMusic=(()=>{
   setLevel()
   if(!away)select()
  })
- return {mount,update,fire(key,high,x,distance){
+ return {mount,update,glint,overture,fire(key,high,x,distance){
   if(!muted&&!away&&armLevel)effects?.play(key,high,x,distance)
  }}
 })()

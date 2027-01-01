@@ -553,7 +553,7 @@ function overlay(mode,html,actions){
  touchReset(mode)
  keys.clear()
  panel.className=mode
- const mixer=['cover','pause','end'].includes(mode)
+ const mixer=['settings','pause','end'].includes(mode)
  panel.innerHTML=html+(mixer?'<div class="music"><button id="music-switch" title="Toggle all audio (M)">Play audio</button><label>Chant<input type="range" id="music-level" min="0" max="100"></label><label>Space<input type="range" id="space-level" min="0" max="100"></label><label>Weapons<input type="range" id="arms-level" min="0" max="100"></label><i id="music-track"></i><a href="soundtrack/index.html" target="_blank" rel="noopener">Playlist ↗</a></div>':'')
  panel.querySelectorAll('button').forEach((b,i)=>b.onclick=actions[i])
  panel.scrollTop=scroll
@@ -568,7 +568,7 @@ const recipes=[
  ['The Sea of Fire',1,'Stern · 130°','Launch three timed canisters in a fan across the stern.'],
  ['Divine Judgment',7,'Bow · 120°','Lightning forks into two chains at each strike.'],
  ['Goliath’s Bane',6,'Bow · 20°','Piercing arrows deal triple damage to captains and gatekeepers.'],
- ['The Aegis',9,'Bow · 90°','Release stored energy in a piercing beam that charges between hits.'],
+ ['The Aegis',9,'Bow · 120°','Release stored energy in a piercing beam that charges between hits.'],
  ['The Leviathan',1,'Flanks · 2 × 90°','Hook three ships per side. Linked ships share damage.']
 ]
 let synthesized,warrants,starter=0,pinned=-1,returnMode
@@ -668,13 +668,13 @@ function slots(from,mode='Load',message=''){
 function home(){
  if(!temporary)fleet=fleetRecord()
  if(!fleet.found&&archive().found.length){fleet.found=true;saveFleet()}
- overlay('cover','<small>✦ &nbsp; Prester John &nbsp; ✦</small><h1>Pilgrim’s Path</h1><p>Break the blockade of Earth.<br>Bring the living arks of the Indies home.</p><button>Begin Voyage &nbsp; ›</button><nav><button>Shipyard · '+fleet.crowns+' ♛</button><button>Load</button><button>Royal Arsenal</button></nav><footer>'+(touchMode?'Left stick to fly · Hold arrows to turn · Hold Brake to stop':'WASD or drag to fly · Space to brake · P to pause')+'</footer>',[start,()=>shipyard(),()=>slots('cover'),()=>arsenal('cover')])
+ titleScene.show()
 }
 function paused(){
  overlay('pause','<small>Sancta Maria · '+(p.cycle?cycleName(p.cycle)+' · ':'')+countText(warrants,'warrant')+' · '+(p.order>=0?orders[p.order][0]+(p.order===1?' · '+countText(p.escorts.length,'escort'):''):'No standing order')+'</small><h1>Voyage Paused</h1><p>Blue chevrons lead to the gate. Gold marks a detour. Advance to escape pursuit.<br>'+(touchMode?'Left stick to steer · Hold arrows to turn · Brake to stop':'WASD to steer · Q / E to turn · Space to brake')+'<br>Pending · '+countText(potential(),'crown')+' &nbsp; · &nbsp; Voyage '+logbook.runs+' · Log entries '+logbook.found.length+'/'+campaign.length+' · Best approach '+Math.min(100,Math.floor(logbook.best*100/finish))+'%</p><div class="stats">'+systemReport()+'</div><button>Resume</button><nav><button>Save</button><button>Load</button><button>Royal Arsenal</button><button>Title Screen</button></nav>',[resume,()=>slots('pause','Save'),()=>slots('pause'),()=>arsenal('pause'),()=>overlay('slots','<p>Leave this voyage? Unsaved progress will be lost.</p><button>Title Screen</button><button>Cancel</button>',[home,paused])])
 }
 function pause(){
- if(state==='yard')home()
+ if(['yard','settings','chronicles'].includes(state))home()
  else if(state==='play')paused()
  else if(state==='pause')resume()
  else if(state==='gallery'||state==='codex')arsenal(returnMode)
@@ -818,6 +818,7 @@ function upgrade(redraw=false,synthesisRoll=rand(),ascensionRoll=rand(),rollType
 }
 onkeydown=e=>{
  const k=e.key.toLowerCase()
+ if(state==='cover'&&titleScene.key(e,k))return
  if(k===' '&&state==='play')e.preventDefault()
  if(e.repeat)return
  if(k==='escape'&&state==='end')home()
@@ -1445,7 +1446,7 @@ function covers(i,dir){
  const cosine=Math.cos(dir-(p.bank-Math.PI/2))
  return [Math.abs(cosine)<=Math.sin(35*Math.PI/180),cosine>=Math.cos(25*Math.PI/180),
   Math.abs(cosine)<=Math.SQRT1_2,true,true,cosine<=-Math.cos(65*Math.PI/180),
-  cosine>=.5,cosine>=Math.cos(Math.PI/18),cosine>=Math.SQRT1_2,Math.abs(cosine)<=Math.SQRT1_2][i]
+  cosine>=.5,cosine>=Math.cos(Math.PI/18),cosine>=Math.cos(wardHalfArc)-1e-10,Math.abs(cosine)<=Math.SQRT1_2][i]
 }
 const lanceArc=14*Math.PI/180
 function startLance(a,rank){
@@ -2648,7 +2649,7 @@ function draw(){
 let endingCue=6,lastMix=-200
 function scoreState(){
  if(state==='end')return [endingCue,endingCue===7?.62:.04,false]
- if(state==='cover'||state==='yard'||!p||(['slots','arsenal','gallery','codex'].includes(state)&&returnMode==='cover'))return [0,.36,false]
+ if(['cover','yard','settings','chronicles'].includes(state)||!p||(['slots','arsenal','gallery','codex'].includes(state)&&returnMode==='cover'))return [0,.36,false]
  const duck=!['play','draft','story'].includes(state)
  if(boss)return [11+gateStyle(),Math.min(1,.56+.13*(bossPhase(boss)-1)+foes.length/65),duck]
  if(stage===sectors.length)return [1,.24,duck]
@@ -2665,7 +2666,8 @@ function frame(now){
   lastMix=now
   globalThis.PilgrimMusic.update(...scoreState(),now)
  }
- if(state==='play'){tick(dt);draw()}
+ if(state==='cover')titleScene.frame(now)
+ else if(state==='play'){tick(dt);draw()}
  else if(state==='fusion')fusionFrame(dt)
  else if(state==='gallery')compareWeapons(now/1000)
  requestAnimationFrame(frame)

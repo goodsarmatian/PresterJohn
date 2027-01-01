@@ -7,7 +7,7 @@ const ctx = new Proxy({}, {get:()=>()=>{}})
 const el = {getContext:()=>ctx,querySelectorAll:()=>buttons}
 const env = {assert, buttons, document:{querySelector:()=>el,createElement:()=>el},
   requestAnimationFrame(){},onkeydown:null,onkeyup:null,onblur:null}
-const game = ['ascension.js','armory.js','atmosphere.js','miracles.js','game.js'].map(file=>fs.readFileSync(__dirname+'/'+file,'utf8')).join('\n')
+const game = ['ascension.js','armory.js','atmosphere.js','miracles.js','title.js','game.js'].map(file=>fs.readFileSync(__dirname+'/'+file,'utf8')).join('\n')
 vm.runInNewContext(game+`
 assert.equal(state,'cover')
 assert.equal(scoreState()[0],0)
@@ -1193,6 +1193,19 @@ assert.ok(panel.innerHTML.includes('15 / 15 discovered'))
  for(let n=0;n<5;n++)tick(.04)
  assert.ok(foes[1].hp<10000)
  assert.equal(10000-foes[0].hp,3*(10000-foes[1].hp))
+ // Both versions should cover the full bow arc at any heading.
+ for(const high of [false,true])for(const side of [-1,1])for(const degrees of [59,60,61]){
+  mount(MARTYR);synthesized[MARTYR]=high
+  p.bank=side*2.6
+  const a=p.bank-Math.PI/2+side*degrees*Math.PI/180
+  const incoming={...polar(p,a,75),a:a+Math.PI}
+  assert.equal(covers(MARTYR,a),degrees<=60)
+  assert.equal(absorbRound({...incoming,a}),false)
+  assert.equal(absorbRound(incoming),degrees<=60)
+  const ship=Object.assign(dummy(0,0),polar(p,a,155))
+  p.wardPower=1;fire(.01)
+  assert.equal(ship.hp<10000,degrees<=60)
+ }
  mount(MARTYR)
  dummy(0,-140);dummy(0,-280);dummy(140,0)
  assert.ok(!absorbRound({x:p.x,y:p.y+80,a:-Math.PI/2}))

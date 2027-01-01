@@ -9,7 +9,6 @@ main{position:relative;width:min(100vw,177.7778dvh);aspect-ratio:16/9;container-
 canvas{width:100%;display:block;image-rendering:pixelated;touch-action:none}
 section{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#030815dc;text-align:center;font-size:1.55cqw}
 section:empty{display:none}
-section.cover{align-items:start;text-align:left;padding-left:6%;background:linear-gradient(90deg,#020613 3%,#020613ed 30%,transparent 73%),url(concept.png) 6% 50%/140% auto}
 h1{font-weight:normal;font-size:5.7cqw;line-height:1;margin:1.6cqw 0;text-shadow:0 3px 14px black}
 small{color:#efc16f;font:bold 1.12cqw Georgia;letter-spacing:.32em;text-transform:uppercase}
 p{line-height:1.6;margin:1cqw 0 2cqw;color:#d3ddf1}
@@ -212,12 +211,6 @@ section:not(.play,.gallery)::before{
  mix-blend-mode:screen;opacity:.53;animation:haze 23s ease-in-out infinite alternate
 }
 section:not(.play,.gallery)>*{position:relative}
-section.cover:before{mask-image:linear-gradient(90deg,#0003,#000);opacity:.85}
-section.cover:after{
- content:"";position:absolute;inset:0;pointer-events:none;opacity:.62;
- background:radial-gradient(circle,#ffedaf 0 .65px,transparent 1.6px) 0 0/137px 107px,radial-gradient(circle,#94ddff 0 .6px,transparent 1.4px) 0 0/83px 93px;
- mask-image:linear-gradient(90deg,transparent 27%,black);animation:embers 22s linear infinite
-}
 @keyframes haze{from{background-position:0% 0%,center,center}to{background-position:100% 100%,center,center}}
 @keyframes embers{to{background-position:137px -107px,-83px -93px}}
 @media(prefers-reduced-motion:reduce){section:before,section:after{animation:none!important}}
@@ -241,6 +234,7 @@ body:not(.touch) .recipes button>div span{font:1.02cqw/1.14 Georgia}
 .touch .battery span{font-size:12px}
 .touch .battery strong{white-space:nowrap}
 </style>
+<link rel="stylesheet" href="title.css?v=royal">
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
 <defs>
  <linearGradient id="leaf" x2=".25" y2="1"><stop stop-color="#ffef9c"/><stop offset=".5" stop-color="#edb742"/><stop offset="1" stop-color="#ad5f18"/></linearGradient>
@@ -411,4 +405,4 @@ body:not(.touch) .recipes button>div span{font:1.02cqw/1.14 Georgia}
 </div>
 <button id="fullscreen" hidden>Fullscreen</button>
 <div id="rotate">Pilgrim’s Path<span>Turn your device sideways to play.</span></div>
-<script src="soundtrack/score.js?v=chapel"></script><script src="soundtrack/effects.js?v=miracles"></script><script src="soundtrack/music.js"></script><script src="ascension.js?v=miracles"></script><script src="armory.js?v=miracles"></script><script src="atmosphere.js?v=miracles"></script><script src="miracles.js?v=miracles"></script><script src="game.js?v=miracles"></script></html>
+<script src="soundtrack/score.js?v=chapel"></script><script src="soundtrack/effects.js?v=miracles"></script><script src="soundtrack/music.js?v=royal"></script><script src="ascension.js?v=miracles"></script><script src="armory.js?v=royal"></script><script src="atmosphere.js?v=miracles"></script><script src="miracles.js?v=miracles"></script><script src="title.js?v=royal"></script><script src="game.js?v=royal"></script></html>

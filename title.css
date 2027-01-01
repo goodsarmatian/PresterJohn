@@ -1,0 +1,68 @@
+/* Frontispiece. The canvas behind the lettering carries the moving scene. */
+section.cover,.touch section.cover:not(.gallery){
+ display:block;text-align:left;background:linear-gradient(90deg,#02030c9c,transparent 60%);padding:0;overflow:hidden
+}
+section.cover::before{display:none}
+section.cover>.borderLeaf,section.cover>.goldTitle,section.cover>.royalMenu,section.cover>.skipIntro{position:absolute;margin:0;max-width:none}
+section.cover>.borderLeaf{width:100%;inset:0;pointer-events:none;filter:drop-shadow(0 1px 2px #000)}
+section.cover>.goldTitle{left:5.5%;top:6%;width:39%;text-align:center;filter:drop-shadow(0 .4cqw .85cqw #000)}
+.goldTitle i{display:block;position:relative}
+.cover:not(.opening) .goldTitle i:after{
+ content:"";position:absolute;inset:0;mask:url(wordmark.webp) center/100% 100% no-repeat;
+ background:linear-gradient(113deg,transparent 43%,#fff5c33b 48%,#fff9d89c 50%,transparent 56%) 120% 0/260% 100%;
+ animation:goldGlint 10s linear infinite;pointer-events:none
+}
+@keyframes goldGlint{0%{background-position:120% 0}18%,100%{background-position:-25% 0}}
+@media(prefers-reduced-motion:reduce){.cover .goldTitle i:after{display:none}}
+.goldTitle img{width:100%;display:block}
+.goldTitle span{
+ display:flex;align-items:center;gap:1.1cqw;justify-content:center;
+ color:#ffdf99;text-transform:uppercase;letter-spacing:.36em;text-indent:.36em;font:bold 1.83cqw Georgia;
+ text-shadow:0 1px 1px #281302,0 0 1.2cqw #ffaf2d55
+}
+.goldTitle span:before,.goldTitle span:after{content:"✦";font-size:1.7cqw;letter-spacing:0;text-indent:0;color:#fdd47e}
+.goldTitle:after{
+ content:"";position:absolute;left:5%;width:90%;bottom:-1.45cqw;height:1px;
+ background:linear-gradient(90deg,transparent,#ce8d44,#ffdf9c,#ce8d44,transparent)
+}
+section.cover>.royalMenu{
+ left:9.75%;width:31%;top:39%;display:grid;grid-template-columns:100%;gap:.32cqw
+}
+.cover .royalMenu button,.touch .cover .royalMenu button{
+ background:transparent;border:1px solid transparent;color:#f6e3c2;
+ text-align:left;display:flex;gap:1.34cqw;align-items:center;position:relative;
+ min-height:0;height:4.47cqw;padding:0 2.25cqw;font:bold 1.88cqw Georgia;box-shadow:none;
+ text-shadow:0 2px 4px #03020a;outline:none;touch-action:manipulation
+}
+.royalMenu svg{width:2.2cqw;height:2.2cqw;fill:#89532966;stroke:#eebd6d;stroke-width:1.45;stroke-linejoin:round}
+.royalMenu span{margin-left:auto;font:1.32cqw Georgia;color:#fac976}
+.cover .royalMenu button.chosen,.touch .cover .royalMenu button.chosen{
+ background:linear-gradient(90deg,#540e19c9,#8c1824ec 30%,#661424cf 85%,#340914ac);
+ border-block:1px solid #e3ac5a;color:#fff4ca;
+ box-shadow:inset 0 0 0 .21cqw #240715,inset 0 0 0 .29cqw #b77238,0 .35cqw 1cqw #01020a66
+}
+.royalMenu .chosen:before,.royalMenu .chosen:after{
+ content:"";width:.72cqw;height:.72cqw;position:absolute;left:-.44cqw;
+ background:#cf2638;box-shadow:0 0 0 .19cqw #eac174,0 0 .6cqw #ffac3477;transform:rotate(45deg)
+}
+.royalMenu .chosen:after{left:auto;right:-.44cqw}
+.royalMenu .chosen svg{stroke:#ffebac;filter:drop-shadow(0 0 .4cqw #ffa42d)}
+.cover .royalMenu button:disabled{opacity:.46;cursor:default}
+.cover>.skipIntro{display:none}
+.cover.opening>.skipIntro,.touch .cover.opening>.skipIntro{
+ display:flex;inset:0;width:100%;height:100%;align-items:end;justify-content:start;
+ padding:3cqw 9cqw;background:transparent;color:#f5d499bd;
+ box-shadow:none;border:0;outline:none;font:1.3cqw Georgia;letter-spacing:.12em
+}
+.skipIntro span{background:#050613aa;color:#ffdda1;padding:.48cqw 1cqw;font-size:max(12px,1.22cqw)}
+.opening .goldTitle img{clip-path:inset(0 100% 0 0)}
+.cover .borderLeaf,.goldTitle span,.goldTitle:after,.royalMenu{transition:opacity .48s}
+.opening .royalMenu,.opening:not(.inscribed) :is(.borderLeaf,.goldTitle span),.opening:not(.inscribed) .goldTitle:after{opacity:0;transition:none}
+.chronicles h1{font-size:4.3cqw;color:#ffdf9d}
+.chronicles p{width:60%;font:1.9cqw/1.58 Georgia;margin:2cqw;color:#ffeac1}
+.chronicles p:first-letter{color:#f8c46d;font-size:1.65em}
+.chronicles nav{margin-bottom:1.5cqw}
+.settings .music{justify-content:center;margin-top:3cqw;width:88%;flex-wrap:wrap}
+.settings .music input{width:12cqw}
+.touch .chronicles p{font-size:max(15px,2cqw);width:80%}
+@media(prefers-reduced-motion:reduce){.cover *{transition:none!important}}

@@ -1,5 +1,6 @@
 'use strict'
 const ELMO=6,BOW=7,MARTYR=8,IRONS=9
+const wardHalfArc=Math.PI/3
 const stormInk='#73deff',wardInk='#8affdc',ironInk='#ffab65'
 function fireArmament(i,rank,dt){
  const high=synthesized[i],rate=attackRate()
@@ -149,8 +150,8 @@ function paintArrow(s,time){
 function paintWard(q,a,high,power,ready,time){
  const ink=high?gold:wardInk
  c.save();c.globalAlpha*=ready?.84:.28
- for(let j=-4;j<=4;j++){
-  const dir=a+j*Math.PI/18,r=81+Math.cos(time*4+j)*2
+ for(let j=-6;j<=6;j++){
+  const dir=a+j*wardHalfArc/6.5,r=81+Math.cos(time*4+j)*2
   const v=polar(q,dir,r)
   line(polar(q,dir-.075,r),polar(q,dir+.075,r),ink,high?6:4)
   if(j%2===0)halo(v,22,ink,.34)
