@@ -409,6 +409,48 @@ for(let k=0;k<3;k++){
  p.captainAt=0;p.clearing=true;musterCaptain();assert.equal(foes.length,0)
  p.clearing=false;p.y=270-gate()+160;navigation(0);musterCaptain();assert.equal(foes.length,1)
 }
+// Captain drops stack with the normal item clock and never replace XP.
+{
+ start();spawn=999;p.dropAt=0
+ Object.assign(enemy(0),{x:p.x+300,y:p.y,hp:0,captain:0,rivalKill:true})
+ tick(.01)
+ assert.equal(gems.length,9)
+ assert.equal(p.loot.filter(g=>g.kind in relics).length,1)
+ assert.equal(p.dropAt,0)
+ Object.assign(enemy(1),{x:p.x+300,y:p.y,hp:0})
+ tick(.01)
+ assert.equal(p.loot.filter(g=>g.kind in relics).length,2)
+ assert.ok(p.dropAt>70)
+ start();spawn=999;xp=needed();warrants=1;p.rerolls=1
+ dropCaptainLoot(p,.10)
+ assert.equal(p.loot.length,1)
+ p.loot=[]
+ dropCaptainLoot({x:p.x,y:p.y-72},.0999)
+ assert.equal(p.loot.length,2)
+ restore(JSON.parse(snapshot()));resume();draw()
+ const before=xp
+ tick(.01)
+ assert.equal(state,'draft');assert.match(panel.innerHTML,/Free Upgrade/)
+ buttons[4].onclick()
+ assert.match(panel.innerHTML,/Free Upgrade/)
+ buttons[0].onclick()
+ assert.deepEqual([level,xp,warrants,p.rerolls],[1,before,1,0])
+ tick(.01);assert.equal(level,2);assert.equal(state,'draft')
+ start();spawn=999
+ p.loot=[{x:p.x,y:p.y,kind:'vacuum'},{x:p.x+540,y:p.y,kind:'upgrade'}]
+ collectRelics();draw()
+ restore(JSON.parse(snapshot()));resume()
+ p.loot=[{x:p.x,y:p.y,kind:'vacuum'},{x:p.x+400,y:p.y,kind:'upgrade'}]
+ collectRelics();advanceRecall(true)
+ assert.equal(p.freeUpgrades,2)
+ for(let i=0;i<2;i++){tick(.01);assert.equal(state,'draft');buttons[0].onclick()}
+ tick(.01);assert.equal(state,'play');assert.equal(level,1)
+ start();spawn=999;p.clearing=true
+ Object.assign(enemy(1),{x:p.x+300,y:p.y,hp:0,captain:2})
+ p.loot=[{x:p.x+300,y:p.y,kind:'upgrade',captainDrop:true}]
+ tick(.01)
+ assert.equal(stage,1);assert.equal(xp,24);assert.match(panel.innerHTML,/Free Upgrade/)
+}
 // Both regeneration cards can be selected, stack in combat and respect caps.
 {
  start();spawn=99

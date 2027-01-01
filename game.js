@@ -369,6 +369,13 @@ function defeatBoss(){
 function breach(){
  p.clearing=false
  advanceRecall(true)
+ // A captain may be the last survivor. Secure its rewards before the map clears.
+ const recall=p.loot.find(g=>g.captainDrop&&g.kind==='vacuum')
+ if(recall){beginRecall(recall);advanceRecall(true)}
+ else{
+  for(const g of p.loot)if(g.captainDrop)takeRelic(g.kind)
+  for(const g of gems)if(g.captainDrop)collectXP(1)
+ }
  stage++;warrants++;entered=t;phase=Math.min(3,stage);specialistSeen=false
  boss=null;foes=[];shots=[];fx=[];gems=[];p.loot=[];spawn=1.4
  xp+=12+stage*3;remember()
@@ -644,6 +651,7 @@ const fleetHeading=(()=>{
  '<use href="#fleetType" stroke="#100c1c" stroke-width="2" transform="translate(0 1)"/><use href="#fleetType" fill="#8d3617" transform="translate(0 1)"/><use href="#fleetType" fill="url(#gilt)"/>'+flourish+'<g transform="translate('+(x+17)+' 0) scale(-1 1)">'+flourish+'</g></svg></h1>'
 })()
 function upgrade(redraw=false,synthesisRoll=rand(),ascensionRoll=rand(),rollType=rand){
+ const bonus=redraw==='bonus'
  if(!redraw){xp-=needed();level++;p.hp=Math.min(p.maxHull,p.hp+2)}
  const cards=[],actions=[]
  function add(icon,title,rank,description,apply,kind='weapon'){
@@ -661,7 +669,7 @@ function upgrade(redraw=false,synthesisRoll=rand(),ascensionRoll=rand(),rollType
  }
  // Roll once per draft, regardless of how many recipes qualify.
  const ready=warrants>0?equipped().filter(i=>i<weapons.length&&eligible(i)):[]
- if(ready.length&&synthesisRoll<.25){
+ if(!bonus&&ready.length&&synthesisRoll<.25){
   const i=ready.includes(pinned)?pinned:ready[Math.floor(rand()*ready.length)]
   add(i,recipes[i][0],null,weapons[i][0]+' · 1 warrant<br>'+recipes[i][3],()=>{
    warrants--
@@ -685,10 +693,15 @@ function upgrade(redraw=false,synthesisRoll=rand(),ascensionRoll=rand(),rollType
   const [title,key,,step,unit,detail]=s
   add(weapons.length+systems.indexOf(s),title,systemRank(s)+1,'+'+step+unit+'<br>'+p[key]+unit+' → '+statValue(p[key]+step)+unit+(detail?'<br>'+detail:''),()=>improve(s),'system')
  }
- if(!cards.length){p.shield=p.maxShield;return}
+ if(!cards.length){
+  p.shield=p.maxShield
+  if(bonus)announce('All upgrades complete · Shields restored')
+  if(state==='draft')resume()
+  return
+ }
  const extra=p.rerolls?'<nav><button>'+(touchMode?'':'R · ')+'Redraw · '+p.rerolls+' left</button></nav>':''
- if(p.rerolls)actions.push(()=>{p.rerolls--;upgrade(true)})
- overlay('draft','<small>Royal Admiralty · Level '+level+' · Equipped '+equipped().length+'/'+weaponLimit+'</small>'+fleetHeading+'<div class="cards">'+cards.join('')+'</div>'+extra,actions)
+ if(p.rerolls)actions.push(()=>{p.rerolls--;upgrade(bonus?'bonus':true)})
+ overlay('draft','<small>'+(bonus?'Captain’s Reward · Free Upgrade':'Royal Admiralty · Level '+level)+' · Equipped '+equipped().length+'/'+weaponLimit+'</small>'+fleetHeading+'<div class="cards">'+cards.join('')+'</div>'+extra,actions)
 }
 onkeydown=e=>{
  const k=e.key.toLowerCase()
@@ -1051,11 +1064,20 @@ const relics={
  emp:   ['EMP',             '#a4faff',11,'00101/01010/11111/01010/10100'],
  vacuum:['Grand Recall',    '#ea94ff', 4,'11011/11011/11011/10001/01110']
 }
+const upgradeCard=['Free Upgrade',gold]
+function pickupInfo(kind){return kind==='upgrade'?upgradeCard:relics[kind]}
 const empRange=1300
 function nextRelic(){return t+70+40*rand()}
 function chooseRelic(roll=100*rand()){
  for(const [key,data] of Object.entries(relics))if((roll-=data[2])<0)return key
  return 'vacuum'
+}
+// Independent of the regular drop clock. Keep the two labels on opposite sides.
+function dropCaptainLoot(e,roll=rand()){
+ const kind=chooseRelic()
+ p.loot.push({x:e.x,y:e.y,kind,captainDrop:true})
+ if(roll<.10)p.loot.push({x:e.x,y:e.y+72,kind:'upgrade',captainDrop:true})
+ effect(e,110,gold,.55,{blast:true})
 }
 function dropRelic(e){
  if(t<p.dropAt||e===boss||e.rivalKill)return
@@ -1071,7 +1093,8 @@ function collectXP(n){
  if(synthesized[2])p.charge=Math.min(8,p.charge+n)
 }
 function takeRelic(kind){
- if(kind==='hull')p.hp=Math.min(p.maxHull,p.hp+Math.ceil(p.maxHull*.5))
+ if(kind==='upgrade')p.freeUpgrades=(p.freeUpgrades||0)+1
+ else if(kind==='hull')p.hp=Math.min(p.maxHull,p.hp+Math.ceil(p.maxHull*.5))
  else if(kind==='shield')p.shield=p.maxShield
  else if(kind!=='vacuum'){
   p.buffs[kind]=t+10
@@ -1080,15 +1103,15 @@ function takeRelic(kind){
    effect(p,empRange,blue,.85,{pulse:true})
   }
  }
- effect(p,95,relics[kind][1],.48)
+ effect(p,95,pickupInfo(kind)[1],.48)
 }
 function beginRecall(source){
  const items=[...gems,...p.loot.filter(g=>g!==source)]
- p.recall=items.map((g,i)=>({
+ p.recall=(p.recall||[]).concat(items.map((g,i)=>({
   x:g.x,y:g.y,kind:g.kind,start:t,
   duration:.54+.82*Math.min(1,dist(p,g)/1100)+.34*((i*.618)%1),
   bend:.74+.56*Math.sin(i*2.4)
- }))
+ })))
  p.pickup='Grand Recall  ·  '+gems.length+' XP  ·  '+countText(items.length-gems.length,'other relic')
  p.pickupUntil=t+2.6
  gems=[];p.loot=[]
@@ -1127,7 +1150,7 @@ function paintRecall(){
  for(const g of p.recall){
   const q=recallPoint(g,t)
   if(Math.abs(q.x-p.x)>halfViewX+90||Math.abs(q.y-p.y)>halfViewY+90)continue
-  const color=g.kind?relics[g.kind][1]:green
+  const color=g.kind?pickupInfo(g.kind)[1]:green
   let head=q
   for(let j=1;j<=4;j++){
    const tail=recallPoint(g,t-.024*j)
@@ -1145,7 +1168,7 @@ function collectRelics(){
  p.loot=p.loot.filter(g=>{
   if(dist(p,g)>=40)return true
   takeRelic(g.kind)
-  p.pickup=relics[g.kind][0]+'  ·  '+(g.kind==='hull'?'Restore up to 50% of maximum hull':g.kind==='shield'?'Shields fully restored':g.kind==='emp'?'Nearby enemies frozen for 10 s':'10 s')
+  p.pickup=g.kind==='upgrade'?'Captain’s Reward  ·  Free Upgrade':relics[g.kind][0]+'  ·  '+(g.kind==='hull'?'Restore up to 50% of maximum hull':g.kind==='shield'?'Shields fully restored':g.kind==='emp'?'Nearby enemies frozen for 10 s':'10 s')
   p.pickupUntil=t+2.4
   return false
  })
@@ -1158,7 +1181,19 @@ function paintGem(g){
  line({x:-4,y:0},{x:4,y:0},green,2);c.restore()
 }
 function paintRelic(g,inFlight=false){
- const [name,color,,icon]=relics[g.kind]
+ const [name,color,,icon]=pickupInfo(g.kind)
+ if(g.kind==='upgrade'){
+  ring(g,30+3*Math.sin(5*t),'#ffda8738',true)
+  box(g.x-17,g.y-23,34,46,'#4a201f')
+  box(g.x-15,g.y-21,30,42,gold)
+  box(g.x-12,g.y-18,24,36,'#912636')
+  label('✦',g.x,g.y+8,24,ivory)
+  if(!inFlight){
+   box(g.x-80,g.y+32,160,26,'#05091de6')
+   label(name,g.x,g.y+52,20,color)
+  }
+  return
+ }
  const r=27+2*Math.sin(4*t)
  ring(g,r+5,color+'38',true)
  ring(g,r,'#100f21',true);ring(g,r,color);ring(g,r-5,gold)
@@ -1507,12 +1542,13 @@ function tick(dt){
   if(e.hp>0)return true
   if(!e.rivalKill)kills++
   effect(e,e.r*2,colors[e.type])
-  gems.push({x:e.x,y:e.y})
   if(e.captain!=null){
-   for(let j=0;j<8;j++)gems.push(polar(e,j*Math.PI/4,34))
-   effect(e,110,gold,.55,{blast:true})
+   for(let j=0;j<9;j++)gems.push({...polar(e,j*Math.PI/4,j===8?0:34),captainDrop:true})
+   dropCaptainLoot(e)
+  }else{
+   gems.push({x:e.x,y:e.y})
+   if(!boss||boss.hp>0)dropRelic(e)
   }
-  if(!boss||boss.hp>0)dropRelic(e)
   return false
  })
  gems=gems.filter(g=>{
@@ -1531,7 +1567,10 @@ function tick(dt){
   if(!foes.length)breach()
  }else if(stage<sectors.length&&(spawn-=dt)<=0&&foes.length<120)sendWave()
  if(stage===sectors.length&&dist(p,{x:480,y:270-finish})<95)return end(true)
- if(!p.recall&&xp>=needed())upgrade()
+ if(!p.recall&&p.freeUpgrades>0){
+  p.freeUpgrades--
+  upgrade('bonus')
+ }else if(!p.recall&&xp>=needed())upgrade()
 }
 // Low-resolution hulls and heraldry
 function box(x,y,w,h,color){c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),w,h)}
@@ -1907,7 +1946,7 @@ function radar(){
  }
  for(const g of p.loot){
   const q=plot(g.x,270-g.y)
-  ring(q,4,'#17122a',true);ring(q,3,relics[g.kind][1],true)
+  ring(q,4,'#17122a',true);ring(q,3,pickupInfo(g.kind)[1],true)
  }
  if(p.order===1){
   const q=distress()

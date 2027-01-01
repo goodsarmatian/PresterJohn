@@ -34,7 +34,7 @@ New voyages cross 12 sectors of 12,600 units each. Existing six-sector saves kee
 | 11 | High Orbit | The Star Citadel |
 | 12 | Siege of Earth | The Last Battery |
 
-A captain can appear after 24–30 seconds of flight. Further arrivals are spaced at least 44–58 seconds apart and wait for a clear approach. Only one captain hunts you at a time. Each drops nine XP diamonds. Each faction alternates two captains.
+A captain can appear after 24–30 seconds of flight. Further arrivals are spaced at least 44–58 seconds apart and wait for a clear approach. Only one captain hunts you at a time. Each drops nine XP diamonds and one guaranteed relic, independent of the normal drop timer. A separate 10% roll can also drop a gold Free Upgrade card. Collect it to choose an upgrade without spending XP, gaining a level or using a warrant. Grand Recall pulls in cards too. The crew secures any remaining captain XP, items and cards when a gate opens. Each faction alternates two captains.
 
 | Fleet | Hostile fire | Captains |
 | --- | --- | --- |
