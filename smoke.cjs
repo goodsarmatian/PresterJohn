@@ -161,7 +161,7 @@ for(let mask=0;mask<16;mask++){
  restore(old)
  assert.ok(systems.every((s,i)=>systemRank(s)===(i<8?3:0)))
  assert.deepEqual([p.radius,p.armor,p.maxShield,p.shield,p.maxHull,p.hp,p.speed,p.power,p.reach,p.area],
-  [248.2,9,82,72,216,196,30,70,30,30])
+  [248.2,9,91,81,234,214,30,70,30,30])
  restore(JSON.parse(snapshot()))
  assert.ok(systems.every((s,i)=>systemRank(s)===(i<8?3:0)))
  start()
@@ -505,12 +505,41 @@ for(const boosted of [false,true])for(const fps of [20,60,120]){
  old.p.bonuses={maxHull:70,maxShield:35,power:35,radius:110,thrust:65,rerolls:25}
  Object.assign(old.p,{maxHull:202,hp:180,maxShield:75,shield:50,power:45,radius:224,thrust:65,rerolls:18})
  restore(old)
- assert.deepEqual([p.maxHull,p.hp,p.maxShield,p.shield,p.power,p.radius,p.thrust,p.rerolls],[272,250,110,85,110,334,110,43])
+ assert.deepEqual([p.maxHull,p.hp,p.maxShield,p.shield,p.power,p.radius,p.thrust,p.rerolls],[286,264,110,85,110,334,110,43])
  assert.equal(systemRank(systems[3]),1)
  assert.equal(systemRank(systems[5]),1)
  restore(JSON.parse(snapshot()))
  assert.equal(p.rerolls,43)
- assert.equal(p.maxHull,272)
+ assert.equal(p.maxHull,286)
+}
+// Capacity ranks use launch stats and preserve damage even at fractional steps.
+for(let yard=0;yard<=25;yard++){
+ start()
+ const old=JSON.parse(snapshot())
+ old.version=4
+ const hull=120+projectBonus(0,yard),shield=40+projectBonus(1,yard)
+ Object.assign(old.p.bonuses,{maxHull:hull-120,maxShield:shield-40})
+ Object.assign(old.p,{maxHull:hull+36,hp:hull+13,maxShield:shield+12,shield:shield-2})
+ restore(old)
+ for(let rank=3;rank<=10;rank++){
+  for(const [id,base,key,pool,missing] of [[2,shield,'maxShield','shield',14],[3,hull,'maxHull','hp',23]]){
+   assert.equal(systemRank(systems[id]),rank)
+   assert.equal(p[key],Math.round(base*(10+rank)/10))
+   assert.equal(p[pool],p[key]-missing)
+   if(rank<10)improve(systems[id])
+  }
+  if(rank===6)restore(JSON.parse(snapshot()))
+ }
+ assert.equal(p.maxHull,hull*2)
+ assert.equal(p.maxShield,shield*2)
+}
+{
+ start()
+ for(const s of systems)if(!s[6])for(let n=0;n<10;n++)improve(s)
+ upgrade(true,1,1,()=>0)
+ assert.ok(panel.innerHTML.includes('+10% of starting maximum'))
+ assert.ok(panel.innerHTML.includes('40 → 44'))
+ assert.ok(panel.innerHTML.includes('120 HP → 132 HP'))
 }
 // A rocket hits once, splashes nearby hulls, and leaves distant ships untouched.
 for(const high of [false,true]){

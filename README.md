@@ -94,8 +94,7 @@ Every ordinary card on every level-up and redraw rolls independently for a 70% c
 
 - XP collection adds 11.4 units of attraction radius.
 - Damage reduction adds 3 percentage points (30% maximum) before shields absorb the hit.
-- Shield capacity adds 4 points to current and maximum shields.
-- Hull integrity adds 12 points to current and maximum hull.
+- Shield Capacity and Hull Integrity each add 10% of the corresponding maximum at launch, including Royal Shipyard bonuses. The new points fill immediately. Ten ranks double the starting maximum. The game rounds the total to whole points after each rank.
 - Attack speed adds 10% of base firing rate and guard orbit speed.
 - Attack damage adds 10% of base damage to all ten weapons.
 - Weapon range adds 10% of base reach to culverins, lance beams, rockets, canisters reflected shards Saint Elmo’s Fire, Royal Longbow, Martyr’s Shield counterattacks and Grappling Irons.

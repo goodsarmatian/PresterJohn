@@ -21,8 +21,8 @@ const polar=(p,a,r)=>({x:p.x+Math.cos(a)*r,y:p.y+Math.sin(a)*r})
 const systems=[
  ['XP Pickup Radius','radius',114,11.4,' units','Collect XP from farther away.'],
  ['Damage Reduction','armor',0,3,'%','Take less damage from every hit.'],
- ['Shield Capacity','maxShield',40,4,'','Gain 4 shield points now and raise the maximum.'],
- ['Hull Integrity','maxHull',120,12,' HP','Repair 12 HP and raise maximum hull by 12.'],
+ ['Shield Capacity','maxShield',40,10,'','Gain the added shield points immediately.','shield'],
+ ['Hull Integrity','maxHull',120,10,' HP','Repair the added hull points immediately.','hp'],
  ['Attack Speed','speed',0,10,'%','Shorten weapon cooldowns.'],
  ['Attack Damage','power',0,10,'%','Increase weapon damage.'],
  ['Weapon Range','reach',0,10,'%','Extend ranged attacks and grappling hooks.'],
@@ -31,7 +31,30 @@ const systems=[
  ['Shield Regeneration','shieldRegen',0,.5,' shield/s','Restore shields under fire. Normal recharge still applies.']
 ]
 function statValue(value){return Math.round(value*10)/10}
-function systemRank([,key,base,step]){return Math.round((p[key]-base-(p.bonuses?.[key]||0))/step)}
+function launchValue([,key,base]){return base+(p.bonuses?.[key]||0)}
+function systemRank(s){
+ const [,key,,step,,,pool]=s,start=launchValue(s)
+ return Math.round((p[key]-start)/(pool?start*step/100:step))
+}
+// Round the total once so fractional gains never drift across ranks.
+function capacityAt(s,rank){
+ return Math.round(launchValue(s)*(100+rank*s[3])/100)
+}
+function nextValue(s){
+ return s[6]?capacityAt(s,systemRank(s)+1):statValue(p[s[1]]+s[3])
+}
+function setCapacity(s,rank){
+ const key=s[1],pool=s[6],maximum=capacityAt(s,rank)
+ p[pool]+=maximum-p[key]
+ p[key]=maximum
+}
+function migrateCapacities(){
+ // Before v5 each rank added 10% of the unmodified hull or shield.
+ for(const s of systems)if(s[6]){
+  const rank=Math.round((p[s[1]]-launchValue(s))/(s[2]/10))
+  setCapacity(s,clamp(rank,0,10))
+ }
+}
 function migrateStats(){
  // Infer earned ranks from the old increments, excluding permanent Shipyard bonuses.
  const previous={radius:6,armor:1,maxShield:2,maxHull:4,speed:3,power:3,reach:3,area:3}
@@ -39,16 +62,15 @@ function migrateStats(){
   if(!(key in previous))continue
   const start=base+(p.bonuses?.[key]||0)
   const rank=clamp(Math.round((p[key]-start)/previous[key]),0,10)
-  const value=statValue(start+rank*step)
+  const value=statValue(start+rank*({maxHull:12,maxShield:4}[key]??step))
   if(key==='maxHull')p.hp+=value-p.maxHull
   if(key==='maxShield')p.shield+=value-p.maxShield
   p[key]=value
  }
 }
-function improve([,key,,step]){
- p[key]=statValue(p[key]+step)
- if(key==='maxHull')p.hp+=step
- if(key==='maxShield')p.shield+=step
+function improve(s){
+ if(s[6])setCapacity(s,systemRank(s)+1)
+ else p[s[1]]=nextValue(s)
 }
 function countText(n,one,many=one+'s'){return n+' '+(n===1?one:many)}
 function systemReport(){
@@ -321,7 +343,7 @@ function discover(){
  let gains=0
  while(gains<3&&systemRank(s)<10){improve(s);gains++}
  p.hp=Math.min(p.maxHull,p.hp+(ark?42:18))
- overlay('story','<small>'+sectors[stage][0]+' · '+(ark?'Living ark':'Ship’s log')+'</small><h1>'+name+'</h1><p style="width:58cqw">'+story+'</p><small>'+s[0]+(gains?' +'+statValue(gains*s[3])+s[4]:' at maximum rank')+' · Hull repaired</small><br><button>Return to the passage</button>',[resume])
+ overlay('story','<small>'+sectors[stage][0]+' · '+(ark?'Living ark':'Ship’s log')+'</small><h1>'+name+'</h1><p style="width:58cqw">'+story+'</p><small>'+s[0]+(gains?' +'+statValue(gains*s[3])+(s[6]?'% of starting maximum':s[4]):' at maximum rank')+' · Hull repaired</small><br><button>Return to the passage</button>',[resume])
 }
 const rescueColor='#65ffe4', rescueRadius=130
 function distress(){
@@ -512,12 +534,12 @@ function arsenal(from){
  }),()=>gallery(),codex,back])
 }
 function snapshot(){
- return JSON.stringify({version:4,stage,entered,route,discoveries,inside,phase,specialistSeen,mixedWave,wave,p,t,spawn,foes,
+ return JSON.stringify({version:5,stage,entered,route,discoveries,inside,phase,specialistSeen,mixedWave,wave,p,t,spawn,foes,
   shots:shots.map(s=>({...s,pierce:s.pierce&&[...s.pierce].map(e=>foes.indexOf(e)).filter(i=>i>=0)})),
   gems,fx,level,xp,kills,ranks,cool,arks,boss:foes.indexOf(boss),notice,until,evolved:synthesized,warrants,starter,pinned})
 }
 function restore(s){
- if(![1,2,3,4].includes(s.version)||!s.route||!s.p)throw Error('Invalid save')
+ if(![1,2,3,4,5].includes(s.version)||!s.route||!s.p)throw Error('Invalid save')
  ;({stage,entered,route,discoveries,inside,phase,specialistSeen,mixedWave,wave,p,t,spawn,foes,shots,gems,fx,level,xp,kills,ranks,cool,arks,notice,until,evolved:synthesized,warrants,starter,pinned}=s)
  setCourse(route.length===6)
  if(s.version<4){
@@ -533,6 +555,7 @@ function restore(s){
   if(s.version===1)migrateStats()
   migrateShipyard()
  }
+ if(s.version<5)migrateCapacities()
  p.loot??=[];p.buffs??={};p.dropAt??=nextRelic()
  // New weapon IDs append to the original six. Preserve existing loadouts.
  ranks=weapons.map((_,i)=>ranks[i]??0)
@@ -557,7 +580,7 @@ function slots(from,mode='Load',message=''){
  try{for(let i=0;i<3;i++){
   try{
    const s=readRecord('pilgrims-path-slot-'+i)
-   if(s&&(![1,2,3,4].includes(s.version)||!s.p||!Number.isInteger(s.level)||!Number.isInteger(s.stage)||s.stage<0||!Array.isArray(s.route)||![6,12].includes(s.route.length)||s.stage>s.route.length||
+   if(s&&(![1,2,3,4,5].includes(s.version)||!s.p||!Number.isInteger(s.level)||!Number.isInteger(s.stage)||s.stage<0||!Array.isArray(s.route)||![6,12].includes(s.route.length)||s.stage>s.route.length||
     ![s.route,s.discoveries,s.foes,s.shots,s.gems,s.fx,s.ranks,s.cool,s.evolved].every(Array.isArray)))throw Error('Invalid save')
    saved.push(s)
   }catch(err){if(err.name==='SecurityError')throw err
@@ -715,8 +738,9 @@ function upgrade(redraw=false,synthesisRoll=rand(),ascensionRoll=rand(),rollType
   }
   const desired=pinned>=0&&level%2===0?systems[recipes[pinned][1]]:null
   const s=options.splice(options.includes(desired)&&systemRank(desired)<synthesisSystemRank?options.indexOf(desired):Math.floor(rand()*options.length),1)[0]
-  const [title,key,,step,unit,detail]=s
-  add(weapons.length+systems.indexOf(s),title,systemRank(s)+1,'+'+step+unit+'<br>'+p[key]+unit+' → '+statValue(p[key]+step)+unit+(detail?'<br>'+detail:''),()=>improve(s),'system')
+  const [title,key,,step,unit,detail,capacity]=s
+  const gain=capacity?step+'% of starting maximum':step+unit
+  add(weapons.length+systems.indexOf(s),title,systemRank(s)+1,'+'+gain+'<br>'+p[key]+unit+' → '+nextValue(s)+unit+(detail?'<br>'+detail:''),()=>improve(s),'system')
  }
  if(!cards.length){
   p.shield=p.maxShield
