@@ -3,7 +3,7 @@ const fs = require('node:fs')
 const vm = require('node:vm')
 const assert = require('node:assert/strict')
 const buttons = Array.from({length:18},()=>({}))
-const ctx = new Proxy({}, {get:()=>()=>{}})
+const ctx = new Proxy({}, {get:(target,key)=>target[key]??(()=>{})})
 const el = {getContext:()=>ctx,querySelectorAll:()=>buttons}
 const env = {assert, buttons, document:{querySelector:()=>el,createElement:()=>el},
   requestAnimationFrame(){},onkeydown:null,onkeyup:null,onblur:null}
@@ -692,6 +692,22 @@ for(const fps of [20,60,120]){
   assert.equal(scoreState()[0],11+gateStyle())
   hostile(boss);gallery(i);compareWeapons(.6);compareWeapons(1.2)
  }
+}
+// Measure the exhaust before rotation at different thrusts and times.
+{
+ start()
+ const sparks=[]
+ c.fillRect=(x,y,w,h)=>sparks.push([x+w/2,y,w,h])
+ for(const speed of [0,215,325])for(const now of [.03,.44,1.7,12.93]){
+  p.vx=speed;t=now;sparks.length=0;paintExhaust()
+  assert.equal(sparks.length,18)
+  for(let i=0;i<sparks.length;i+=2){
+   const [x,y,w,h]=sparks[i],other=sparks[i+1]
+   assert.ok(Math.abs(x+other[0])<1e-8)
+   assert.deepEqual([y,w,h],other.slice(1))
+  }
+ }
+ delete c.fillRect
 }
 // Inertia and braking should feel the same at different frame rates.
 for(const fps of [30,60,120]){

@@ -162,8 +162,9 @@ const titleScene=(()=>{
    c.lineTo(tail.x,tail.y);c.fill()
    halo(q,r*3,'#57ecff',.68)
    for(let j=0;j<5;j++){
-    const phase=frac(hash(x+j)+time*(1.2+hash(y+j)))
-    const b=polar(q,a+hash(x+j)*.32-.16,len*phase)
+    const lane=j-2,band=Math.abs(lane)
+    const phase=frac(hash(x+band)+time*(1.2+hash(y+band)))
+    const b=polar(q,a+lane*.062,len*phase)
     line(b,polar(b,a,r*.35),'#80e9ff6a',3.7)
    }
   }

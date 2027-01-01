@@ -1830,6 +1830,25 @@ const hull=[
  '      d','     cdc','     cac','    dcbcd','  d caaac d','  cdbdddbdc','  cacaaacac',' dcbcrrrcbcd',' bdbcrrrcbdb',
  ' caccrrrccac','dcabdddddbacd','bcacbaaabcacb','acdbccbccbdca',' bdbbaaabbbdb',' caacd dcaac',' eee bbb eee','  e  eee  e','      e'
 ]
+function paintExhaust(){
+ // Same local axes and origin as ship(). Pair sparks across the keel so
+ // neither angular spread nor pixel rounding can bias the wake to one side.
+ c.save()
+ c.translate(Math.round(p.x),Math.round(p.y));c.rotate(p.bank)
+ halo({x:0,y:41},72,blue,.36)
+ if(!calmSky){
+  const reach=32+Math.hypot(p.vx,p.vy)*.22
+  for(let j=0;j<9;j++){
+   const central=j<5,life=(t*2.5+j*.618)%1
+   const x=central?life*(2+j*1.45):18+life*3*Math.sin(j*2.4+t*3)
+   const y=central?41+reach*life:36+reach*life*.53
+   const w=(central?3.4:2.6)-life*1.6,h=w+1.5
+   c.fillStyle=j%3?blue:ivory
+   for(const side of [-1,1])c.fillRect(side*x-w/2,y,w,h)
+  }
+ }
+ c.restore()
+}
 function ship(q,scale,time=t){
  c.save();c.translate(Math.round(q.x),Math.round(q.y));c.rotate(q.bank||0);c.scale(scale,scale);c.translate(-.5,0)
  for(let y=0;y<hull.length;y++)for(let x=0;x<hull[y].length;x++){
@@ -2597,15 +2616,7 @@ function draw(){
  paintArmaments()
  if(p.ascension>=THUNDERBOLT)paintMiracleShip()
  else if(p.ascension!=null)paintRegalia()
- const engine=polar(p,p.bank+Math.PI/2,44)
- halo(engine,72,blue,.36)
- if(!calmSky){
-  for(let j=0;j<14;j++){
-   const life=(t*2.5+j*.618)%1
-   const q=polar(engine,p.bank+Math.PI/2+Math.sin(j*19)*.22,life*(32+Math.hypot(p.vx,p.vy)*.22))
-   box(q.x,q.y,3-life*2,4-life*2,j%3?blue:ivory)
-  }
- }
+ paintExhaust()
  if(p.shield>0)ring(p,43,'#69cbff66')
  if(p.ifr<0||Math.floor(t*12)%2)ship(p,4.5)
  if(boss)bossMeter(boss,boss.x-62,boss.y-boss.r-29,124,8)
