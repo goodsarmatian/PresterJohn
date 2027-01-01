@@ -512,6 +512,15 @@ for(const boosted of [false,true])for(const fps of [20,60,120]){
  assert.equal(p.rerolls,43)
  assert.equal(p.maxHull,286)
 }
+{
+ start()
+ ranks.fill(0);ranks[0]=1
+ assert.ok(pairingHint(1,true).includes('match · Royal Culverins'))
+ assert.ok(pairingHint(1,false).includes('Cathedral Bells'))
+ assert.ok(pairingHint(ELMO,true).includes('Synthesis only'))
+ pinned=1;upgrade(true,1,1,()=>1)
+ assert.ok(panel.innerHTML.includes('Ascension match · Royal Culverins'))
+}
 // Capacity ranks use launch stats and preserve damage even at fractional steps.
 for(let yard=0;yard<=25;yard++){
  start()
@@ -970,7 +979,9 @@ assert.equal(potential(),1)
 end(false)
 assert.equal(fleet.crowns,1)
 shipyard()
+panel.scrollTop=127
 buttons[0].onclick()
+assert.equal(panel.scrollTop,127)
 assert.equal(fleet.crowns,0)
 assert.equal(purchase(0),false)
 fleet=null

@@ -252,7 +252,9 @@ function workshopArt(i){
  const pixels=workshops[i].map((row,y)=>Array.from(row,(k,x)=>ink[k]?'<rect x="'+x+'" y="'+y+'" width="1" height="1" fill="'+ink[k]+'"/>':'').join('')).join('')
  return '<svg aria-hidden="true" class="workshop" shape-rendering="crispEdges" viewBox="-2 -2 20 20">'+pixels+'</svg>'
 }
-function shipyard(message=''){
+function shipyard(message='',anchor=-1){
+ const top=()=>panel.querySelectorAll('button')[anchor]?.getBoundingClientRect?.().top
+ const before=top()
  if(!temporary)fleet=fleetRecord()
  const cards=projects.map(([name,,,unit],i)=>{
   const rank=fleet.levels[i],cost=prices[rank]
@@ -265,9 +267,11 @@ function shipyard(message=''){
   return '<button class="'+(active?'selected':'')+'" '+(open?'':'disabled')+'><b>'+name+'</b><em>'+(active?'Active':open?'Select':'Locked')+'</em><span>'+(open?perk:goal+(i===0?' · '+fleet.kills+'/100':''))+'</span></button>'
  }).join('')
  overlay('yard','<div class="ledger">'+'<i></i>'.repeat(4)+'<small>Permanent improvements · New voyages only</small><h1>Royal Shipyard</h1><div class="funds">✦ &nbsp; ♛ '+countText(fleet.crowns,'crown')+' &nbsp; ✦</div><p>'+(temporary?'Storage unavailable. Progress lasts until you close this page.':message||'Earn crowns even in defeat. Destroy 10 enemies for your first crown. Each rank lasts across voyages.')+'</p><div class="yardgrid projects">'+cards+'</div><small>Standing orders · Choose one before departure</small><div class="yardgrid">'+choices+'</div>'+battery+'<nav><button>Title Screen</button><button>Launch Voyage ›</button></nav></div>',[
-  ...projects.map(([name],i)=>()=>{if(purchase(i))shipyard(name+' improved to rank '+fleet.levels[i]+'.')}),
-  ...orders.map(([name,,,open],i)=>()=>{if(open(fleet)){fleet.order=fleet.order===i?-1:i;saveFleet();shipyard(fleet.order===i?name+' selected.':'Standing order cleared.')}}),
-  ()=>{if(unlockBattery())shipyard('Fourth weapon slot unlocked for all new voyages.')},home,start])
+  ...projects.map(([name],i)=>()=>{if(purchase(i))shipyard(name+' improved to rank '+fleet.levels[i]+'.',i)}),
+  ...orders.map(([name,,,open],i)=>()=>{if(open(fleet)){fleet.order=fleet.order===i?-1:i;saveFleet();shipyard(fleet.order===i?name+' selected.':'Standing order cleared.',projects.length+i)}}),
+  ()=>{if(unlockBattery())shipyard('Fourth weapon slot unlocked for all new voyages.',projects.length+orders.length)},home,start])
+ // Header messages can wrap differently after a purchase. Keep the row in place.
+ if(before!=null)panel.scrollTop+=top()-before
 }
 function archive(){
  try{return readRecord('pilgrims-path-log-v1')||{runs:0,best:0,found:[]}}
@@ -490,15 +494,16 @@ const briefings=[
 ]
 let phase, specialistSeen, mixedWave, wave, state,p,t,spawn,foes,shots,gems,fx,level,xp,kills,ranks,cool,arks,boss,target,notice,until
 function overlay(mode,html,actions){
+ const scroll=state===mode&&['yard','arsenal','draft'].includes(mode)?panel.scrollTop:0
  state=mode
  target=null
  touchReset(mode)
- panel.scrollTop=0
  keys.clear()
  panel.className=mode
  const mixer=['cover','pause','end'].includes(mode)
  panel.innerHTML=html+(mixer?'<div class="music"><button id="music-switch" title="Toggle all audio (M)">Play audio</button><label>Chant<input type="range" id="music-level" min="0" max="100"></label><label>Space<input type="range" id="space-level" min="0" max="100"></label><label>Weapons<input type="range" id="arms-level" min="0" max="100"></label><i id="music-track"></i><a href="soundtrack/index.html" target="_blank" rel="noopener">Playlist ↗</a></div>':'')
  panel.querySelectorAll('button').forEach((b,i)=>b.onclick=actions[i])
+ panel.scrollTop=scroll
  if(mixer)globalThis.PilgrimMusic?.mount()
 }
 const recipes=[
@@ -517,6 +522,13 @@ let synthesized,warrants,starter=0,pinned=-1,returnMode
 const maxWeaponRank=10,synthesisSystemRank=3
 function eligible(i){return ranks[i]===maxWeaponRank&&!synthesized[i]&&systemRank(systems[recipes[i][1]])>=synthesisSystemRank}
 function back(){if(returnMode==='cover')home();else paused()}
+function pairingHint(i,live){
+ const partners=ascensions.filter(a=>a.pair.includes(i)).map(a=>a.pair.find(j=>j!==i))
+ if(!partners.length)return 'Synthesis only · No Ascension'
+ const owned=live?partners.filter(j=>ranks[j]):[]
+ if(owned.length)return 'Ascension match · '+owned.map(j=>weapons[j][0]).join(' or ')
+ return 'Ascension partners · '+partners.map(j=>weapons[j][0]).join(' or ')
+}
 function arsenal(from){
  returnMode=from
  const live=from==='pause'
@@ -525,7 +537,7 @@ function arsenal(from){
   const action=live?(fused(i)?'Ascended':synthesized[i]?'Synthesized':eligible(i)&&!warrants?'Need warrant':pinned===i?'Unpin':weaponPool().includes(i)||ranks[i]?'Pin':'No slot'):(starter===i?'Selected':'Choose')
   return '<button '+(['Ascended','Synthesized','Need warrant','No slot'].includes(action)?'disabled':'')+'>'+miniature(i)+'<b>'+weapons[i][0]+(live?' '+ranks[i]+'/'+maxWeaponRank:'')+'<span>'+arc+'</span></b>'+miniature(i,true)+'<div>'+name+' · '+systems[j][0]+progress+'<span>'+desc+'</span></div><em>'+action+'</em></button>'
  }).join('')
- overlay('arsenal','<small>Royal Arsenal · Weapon Synthesis</small><p>Weapon rank 10 + stat rank 3 + 1 warrant gives a 25% chance of a Synthesis card per draw.<br>'+(live?'Pinned recipes take priority. Warrants held · '+warrants:'Choose a starting weapon. Fill your remaining slots during the voyage.')+'</p><div class="recipes">'+rows+'</div><div><button>Compare Animations</button> <button>Ascension Codex</button> <button>Back</button></div>',[...recipes.map((_,i)=>()=>{
+ overlay('arsenal','<small>Royal Arsenal · Weapon Synthesis</small><p>Synthesis · Weapon rank 10 + stat rank 3 + boss warrant (25% per draw).<br>Ascension · Synthesize both partners for a 15% chance per draw. See the Codex for pairs.<br>'+(live?'Pinned recipes take priority. Warrants held · '+warrants:weapons[starter][0]+' · '+pairingHint(starter,false))+'</p><div class="recipes">'+rows+'</div><div><button>Compare Animations</button> <button>Ascension Codex</button> <button>Back</button></div>',[...recipes.map((_,i)=>()=>{
   const scroll=panel.querySelector?.('.recipes')?.scrollTop||0
   if(!live)starter=i
   else pinned=pinned===i?-1:i
@@ -733,7 +745,7 @@ function upgrade(redraw=false,synthesisRoll=rand(),ascensionRoll=rand(),rollType
   if(pool.length&&(!options.length||rollType()>=.7)){
    const i=pool.splice(pool.includes(pinned)?pool.indexOf(pinned):Math.floor(rand()*pool.length),1)[0]
    const range=baseRanges[i]?' · Range '+Math.round(weaponRange(i)):''
-   add(i,weapons[i][0],ranks[i]+1,recipes[i][2]+range+'<br>'+weapons[i][1],()=>{ranks[i]++})
+   add(i,weapons[i][0],ranks[i]+1,recipes[i][2]+range+'<br>'+weapons[i][1]+(!ranks[i]&&p.ascension==null?'<em>'+pairingHint(i,true)+'</em>':''),()=>{ranks[i]++})
    continue
   }
   const desired=pinned>=0&&level%2===0?systems[recipes[pinned][1]]:null
