@@ -15,9 +15,9 @@ Bombay Rockets keep their assigned target until it dies or leaves play. They can
 
 ## Course to Earth
 
-Fly north. The upper-left radar shows your position, the whole sector and its gold detour. Asteroids and wreckage become larger and more common toward the edges. Large obstacles damage you on contact. Small fragments are harmless. Follow gold chevrons to recover log entries, system ranks and repairs. The chevrons reverse after pickup. Allow roughly a minute for the round trip, plus combat. Three branches also shelter arks. Enemy density increases with elapsed combat time. Reading and menu time are free.
+Follow the blue chevrons. The first sector leads north. Each subsequent gate turns the passage 45° or 90° left or right. Every voyage rolls new bends, widths and detours. The small blue arrow near the ship points along the next stretch. The upper-left radar shows your position, the whole sector and its gold detour. Asteroids and wreckage become larger and more common toward the edges. Large obstacles damage you on contact. Small fragments are harmless. Follow gold chevrons to recover log entries, system ranks and repairs. The chevrons reverse after pickup. Allow roughly a minute for the round trip, plus combat. Three branches also shelter arks. Enemy density increases with elapsed combat time. Reading and menu time are free.
 
-New voyages cross 12 sectors of 12,600 units each. Existing six-sector saves keep their original chart until the next voyage. Defensive ranks carry over at the revised values. The chart shows your heading, gate distance, gold discovery, teal rescue signal and approaching threats. A red crown marks the bearing of a captain or gatekeeper.
+New voyages cross 12 sectors of 12,600 units each. Older saves keep their original northbound chart until the next voyage. Saving a new voyage preserves its course and pursuit timers. Defensive ranks carry over at the revised values. The chart shows your heading, gate distance, gold discovery, teal rescue signal and approaching threats. A red crown marks the bearing of a captain or gatekeeper.
 
 | Gate | Sector | Gatekeeper |
 | --- | --- | --- |
@@ -33,6 +33,18 @@ New voyages cross 12 sectors of 12,600 units each. Existing six-sector saves kee
 | 10 | Ashen Choir | The Bell Eater |
 | 11 | High Orbit | The Star Citadel |
 | 12 | Siege of Earth | The Last Battery |
+
+### Reinforcements
+
+After 35 seconds without progress, a ten-second countdown appears. At 45 seconds the local faction sends hunters marked with gold chevrons. Pursuit rises again at 70, 95 and 120 seconds. Move out of the red strike circles before their inner rings close.
+
+| Faction | Formation | Bombardment |
+|---|---|---|
+| Infernal Hunt | A wedge of rammers and spitters | A central blast followed by a ring of fire |
+| Machine Grid | An encircling drone formation | A rotating cross |
+| Caliphate Pincer | Two flanking wings | A line of strikes spreading outward |
+
+Advance 420 units beyond your previous progress marker to break pursuit. Exploring a gold branch and returning both count. Retracing the same ground does not. After three minutes in a sector the local fleet starts its attack even if you keep moving. A full detour extends this limit by about two minutes. An EMP interrupts strikes. Gatekeeper battles end the pursuit timer and use the boss’s own attacks instead. Once every available upgrade is taken, ordinary levels no longer refill shields. Spare Free Upgrade cards still do.
 
 A captain can appear after 24–30 seconds of flight. Further arrivals are spaced at least 44–58 seconds apart and wait for a clear approach. Only one captain hunts you at a time. Each drops nine XP diamonds and one guaranteed relic, independent of the normal drop timer. A separate 10% roll can also drop a gold Free Upgrade card. Collect it to choose an upgrade without spending XP, gaining a level or using a warrant. Grand Recall pulls in cards too. The crew secures any remaining captain XP, items and cards when a gate opens. Each faction alternates two captains.
 

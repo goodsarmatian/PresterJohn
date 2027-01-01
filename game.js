@@ -81,7 +81,7 @@ const halfViewX=480/zoom,halfViewY=270/zoom
 const baseRanges=[340,1100,710,0,0,440,530,1350,680,440],fuseTime=.42
 function weaponRange(i){return baseRanges[i]*(1+p.reach/100)}
 function areaRadius(base){return base*(1+p.area/100)}
-// World coordinates. North is Earthward. The chart is generated once per run.
+// World coordinates. The chart is generated once per run.
 const originalSectors=[
  ['Outer Darkness','The Harrower',0,2400],
  ['Graveyard of Worlds','The Foundry',1,4800],
@@ -283,30 +283,72 @@ function remember(){
 function chart(){
  stage=entered=0;inside=true;discoveries=[]
  logbook=archive();logbook.runs++;remember()
- route=sectors.map((_,i)=>({side:rand()<.5?-1:1,bend:rand()*310-155,offset:.42+rand()*.16}))
+ let bearing=0
+ route=sectors.map((_,i)=>{
+  if(i)bearing=(bearing+(rand()<.5?-1:1)*(rand()<.5?1:2)+8)%8
+  return {bearing,side:rand()<.5?-1:1,bend:rand()*310-155,offset:.42+rand()*.16,
+   sweep:(rand()<.5?-1:1)*(450+rand()*520),drift:rand()*1900-950,
+   bends:2+Math.floor(rand()*3),tide:rand()*Math.PI*2}
+ })
 }
-function lanes(d){
- const i=clamp(Math.floor(d/leg),0,sectors.length-1),r=route[i],u=clamp(d/leg-i,0,1)
- return {x:480+Math.sin(u*Math.PI*2)*420+Math.sin(u*Math.PI)*r.bend,
+// Each sector has a forward axis and a starboard axis. Movement and combat
+// stay in world space. Legacy charts have no bearing and remain northbound.
+let cachedFrame
+function frameFor(i=stage){
+ const r=route[Math.min(i,route.length-1)]
+ if(cachedFrame?.sector===r&&cachedFrame.i===i)return cachedFrame
+ const a=(r.bearing||0)*Math.PI/4
+ const origin=i===route.length?r.exit:r.origin
+ return cachedFrame={sector:r,i,x:origin?.x??480,y:origin?.y??(r.bearing==null?270-i*leg:270),
+  sin:Math.sin(a),cos:Math.cos(a)}
+}
+function world(v,offset=0,i=stage){
+ const f=frameFor(i),s=v-i*leg
+ return {x:f.x+s*f.sin+offset*f.cos,y:f.y-s*f.cos+offset*f.sin}
+}
+function along(q=p,i=stage){
+ const f=frameFor(i)
+ return i*leg+(q.x-f.x)*f.sin-(q.y-f.y)*f.cos
+}
+function across(q,i=stage){
+ const f=frameFor(i)
+ return (q.x-f.x)*f.cos+(q.y-f.y)*f.sin
+}
+function lanes(d,i=clamp(Math.floor(d/leg),0,sectors.length-1)){
+ if(i===sectors.length)return {x:480,width:1090}
+ const r=route[i],u=clamp(d/leg-i,0,1)
+ if(r.bearing==null)return {x:480+Math.sin(u*Math.PI*2)*420+Math.sin(u*Math.PI)*r.bend,
   width:1090+160*Math.cos(2*Math.PI*u)}
+ const curve=Math.sin(u*Math.PI)
+ return {x:480+curve*(r.drift+r.sweep*Math.sin(u*Math.PI*r.bends+r.tide)),
+  width:1130+175*Math.cos(u*Math.PI*4+r.tide)}
 }
+function nearBranch(threshold,radius){
+ if(stage>=sectors.length)return false
+ const u=branchFraction(stage,p)
+ return u>threshold&&dist(p,branch(stage,u))<radius
+}
+function coursePoint(d,i=stage){return world(d,lanes(d,i).x-480,i)}
+function destination(){return stage===sectors.length?finish:gate()}
+function arrow(a){return ['→','↘','↓','↙','←','↖','↑','↗'][(Math.round(a*4/Math.PI)+8)%8]}
+function bearingArrow(){return arrow(angle(p,coursePoint(Math.min(destination(),along()+900))))}
 // The signal sits at the end of a winding cul-de-sac, not on a parallel route.
 function branch(i,u){
  const r=route[i],d=(i+r.offset)*leg
  const reach=5850+Math.abs(r.bend)*4
- return {x:lanes(d).x+r.side*reach*u,
-  y:270-d+Math.sin(u*Math.PI*2)*(810+r.bend)+430*Math.sin(3*Math.PI*u)}
+ return world(d-Math.sin(u*Math.PI*2)*(810+r.bend)-430*Math.sin(3*Math.PI*u),
+  lanes(d,i).x-480+r.side*reach*u,i)
 }
 function site(i){return branch(i,1)}
-function branchFraction(i,x){
- const a=branch(i,0),b=site(i)
- return clamp((x-a.x)/(b.x-a.x),0,1)
+function branchFraction(i,q){
+ const r=route[i],mouth=lanes((i+r.offset)*leg,i).x-480
+ return clamp((across(q,i)-mouth)*r.side/(5850+Math.abs(r.bend)*4),0,1)
 }
 function clearance(q){
- const L=lanes(270-q.y)
- const main=L.width-Math.abs(q.x-L.x)
+ const L=lanes(along(q),stage)
+ const main=L.width-Math.abs(across(q)-(L.x-480))
  if(stage>=sectors.length||main>240)return main
- const tip=branch(stage,branchFraction(stage,q.x))
+ const tip=branch(stage,branchFraction(stage,q))
  return Math.max(main,550-dist(q,tip))
 }
 // Jittered world grid keeps individual rocks fixed as the view moves.
@@ -353,7 +395,7 @@ const rescueColor='#65ffe4', rescueRadius=130
 function distress(){
  if(p.order!==1||stage>=sectors.length||p.escorts.some(e=>e.sector===stage))return null
  const d=(stage+.28)*leg
- return {x:lanes(d).x-route[stage].side*380,y:270-d}
+ return world(d,lanes(d).x-480-route[stage].side*380)
 }
 function flyFleet(dt){
  const q=distress()
@@ -382,7 +424,7 @@ function interceptShot(s){
  return true
 }
 function navigation(dt){
- const d=270-p.y
+ const d=along()
  inside=clearance(p)>=0
  nearbyDebris(60,60,collision)
  logbook.best=Math.max(logbook.best,d)
@@ -391,7 +433,7 @@ function navigation(dt){
  if(!boss&&!p.clearing&&gate()-d<570){
   boss=enemy(3)
   const hp=sectors[stage][3]*(1+5*p.cycle)
-  Object.assign(boss,{x:480,y:270-gate()+140,faction:sectors[stage][2],hp,maxHp:hp,timer:1.1,salvo:0,specialTimer:3.2,marks:[]})
+  Object.assign(boss,{...world(gate()-140),faction:sectors[stage][2],hp,maxHp:hp,timer:1.1,salvo:0,specialTimer:3.2,marks:[]})
   until=0
  }
 }
@@ -417,10 +459,18 @@ function breach(){
   for(const g of p.loot)if(g.captainDrop)takeRelic(g.kind)
   for(const g of gems)if(g.captainDrop)collectXP(1)
  }
+ // Place the new passage at the flagship after the last defender falls.
+ if(route[stage].bearing!=null){
+  const origin={x:p.x,y:p.y}
+  if(stage+1<route.length)route[stage+1].origin=origin
+  else route[stage].exit=origin
+  cachedFrame=null
+ }
+ delete p.pursuit
  stage++;warrants++;entered=t;phase=Math.min(3,stage);specialistSeen=false
  boss=null;foes=[];shots=[];fx=[];gems=[];p.loot=[];spawn=1.4
  xp+=12+stage*3;remember()
- announce(stage===sectors.length?'PASSAGE OPEN   ·   Reach the Earth beacon':sectors[stage][0].toUpperCase()+'   ·   Warrant earned')
+ announce(stage===sectors.length?'PASSAGE OPEN   ·   Reach the Earth beacon':sectors[stage][0].toUpperCase()+'   '+bearingArrow()+'   ·   Warrant earned')
 }
 function healthFraction(e){return clamp(e.hp/e.maxHp,0,1)}
 function bossPhase(e){return healthFraction(e)>2/3?1:healthFraction(e)>1/3?2:3}
@@ -475,13 +525,16 @@ function bombard(e,dt,velocity){
   if(gateStyle()===4)for(let j=0;j<6;j++)mark(polar(p,axis+j*Math.PI/3,222),64,j*.11)
   if(gateStyle()===5)for(let j=1;j<=7;j++)mark(polar(p,axis+j*1.1,105+j*24),77,j*.14)
  }
+ resolveMarks(e,dt,29+stage*2)
+}
+function resolveMarks(e,dt,damage){
  e.marks=e.marks.filter(m=>{
   m.left-=dt
   if(m.left>0)return true
   hostileSound('blast',m)
   effect(m,m.r,red,.32)
   effect(m,m.r*.76,amber,.23)
-  if(dist(p,m)<m.r)hit(29+stage*2)
+  if(dist(p,m)<m.r)hit(m.damage??damage)
   return false
  })
 }
@@ -546,14 +599,15 @@ function arsenal(from){
  }),()=>gallery(),codex,back])
 }
 function snapshot(){
- return JSON.stringify({version:5,stage,entered,route,discoveries,inside,phase,specialistSeen,mixedWave,wave,p,t,spawn,foes,
+ return JSON.stringify({version:6,stage,entered,route,discoveries,inside,phase,specialistSeen,mixedWave,wave,p,t,spawn,foes,
   shots:shots.map(s=>({...s,pierce:s.pierce&&[...s.pierce].map(e=>foes.indexOf(e)).filter(i=>i>=0)})),
   gems,fx,level,xp,kills,ranks,cool,arks,boss:foes.indexOf(boss),notice,until,evolved:synthesized,warrants,starter,pinned})
 }
 function restore(s){
- if(![1,2,3,4,5].includes(s.version)||!s.route||!s.p)throw Error('Invalid save')
+ if(![1,2,3,4,5,6].includes(s.version)||!s.route||!s.p)throw Error('Invalid save')
  ;({stage,entered,route,discoveries,inside,phase,specialistSeen,mixedWave,wave,p,t,spawn,foes,shots,gems,fx,level,xp,kills,ranks,cool,arks,notice,until,evolved:synthesized,warrants,starter,pinned}=s)
  setCourse(route.length===6)
+ if(s.version<6)route=route.map(({side,bend,offset})=>({side,bend,offset}))
  if(s.version<4){
   if(s.version>=3)p.armor=3*Math.round(p.armor/5)
   p.hullRegen=statValue(.2*Math.round((p.hullRegen||0)/.5))
@@ -592,7 +646,7 @@ function slots(from,mode='Load',message=''){
  try{for(let i=0;i<3;i++){
   try{
    const s=readRecord('pilgrims-path-slot-'+i)
-   if(s&&(![1,2,3,4,5].includes(s.version)||!s.p||!Number.isInteger(s.level)||!Number.isInteger(s.stage)||s.stage<0||!Array.isArray(s.route)||![6,12].includes(s.route.length)||s.stage>s.route.length||
+   if(s&&(![1,2,3,4,5,6].includes(s.version)||!s.p||!Number.isInteger(s.level)||!Number.isInteger(s.stage)||s.stage<0||!Array.isArray(s.route)||![6,12].includes(s.route.length)||s.stage>s.route.length||
     ![s.route,s.discoveries,s.foes,s.shots,s.gems,s.fx,s.ranks,s.cool,s.evolved].every(Array.isArray)))throw Error('Invalid save')
    saved.push(s)
   }catch(err){if(err.name==='SecurityError')throw err
@@ -618,7 +672,7 @@ function home(){
  overlay('cover','<small>✦ &nbsp; Prester John &nbsp; ✦</small><h1>Pilgrim’s Path</h1><p>Break the blockade of Earth.<br>Bring the living arks of the Indies home.</p><button>Begin Voyage &nbsp; ›</button><nav><button>Shipyard · '+fleet.crowns+' ♛</button><button>Load</button><button>Royal Arsenal</button></nav><footer>'+(touchMode?'Left stick to fly · Hold arrows to turn · Tap Strafe to lock heading':'WASD or drag to fly · Space to brake · P to pause')+'</footer>',[start,()=>shipyard(),()=>slots('cover'),()=>arsenal('cover')])
 }
 function paused(){
- overlay('pause','<small>Sancta Maria · '+(p.cycle?cycleName(p.cycle)+' · ':'')+countText(warrants,'warrant')+' · '+(p.order>=0?orders[p.order][0]+(p.order===1?' · '+countText(p.escorts.length,'escort'):''):'No standing order')+'</small><h1>Voyage Paused</h1><p>Fly north between the debris belts. Follow gold beacons out and back.<br>'+(touchMode?'Tap Strafe to lock heading · Hold arrows to turn · Hold Brake to stop':'Shift to strafe · Q / E to turn · Space to brake')+'<br>Pending · '+countText(potential(),'crown')+' &nbsp; · &nbsp; Voyage '+logbook.runs+' · Log entries '+logbook.found.length+'/'+campaign.length+' · Best approach '+Math.min(100,Math.floor(logbook.best*100/finish))+'%</p><div class="stats">'+systemReport()+'</div><button>Resume</button><nav><button>Save</button><button>Load</button><button>Royal Arsenal</button><button>Title Screen</button></nav>',[resume,()=>slots('pause','Save'),()=>slots('pause'),()=>arsenal('pause'),()=>overlay('slots','<p>Leave this voyage? Unsaved progress will be lost.</p><button>Title Screen</button><button>Cancel</button>',[home,paused])])
+ overlay('pause','<small>Sancta Maria · '+(p.cycle?cycleName(p.cycle)+' · ':'')+countText(warrants,'warrant')+' · '+(p.order>=0?orders[p.order][0]+(p.order===1?' · '+countText(p.escorts.length,'escort'):''):'No standing order')+'</small><h1>Voyage Paused</h1><p>Blue chevrons lead to the gate. Gold marks a detour. Advance to escape pursuit.<br>'+(touchMode?'Tap Strafe to lock heading · Hold arrows to turn · Hold Brake to stop':'Shift to strafe · Q / E to turn · Space to brake')+'<br>Pending · '+countText(potential(),'crown')+' &nbsp; · &nbsp; Voyage '+logbook.runs+' · Log entries '+logbook.found.length+'/'+campaign.length+' · Best approach '+Math.min(100,Math.floor(logbook.best*100/finish))+'%</p><div class="stats">'+systemReport()+'</div><button>Resume</button><nav><button>Save</button><button>Load</button><button>Royal Arsenal</button><button>Title Screen</button></nav>',[resume,()=>slots('pause','Save'),()=>slots('pause'),()=>arsenal('pause'),()=>overlay('slots','<p>Leave this voyage? Unsaved progress will be lost.</p><button>Title Screen</button><button>Cancel</button>',[home,paused])])
 }
 function pause(){
  if(state==='yard')home()
@@ -639,7 +693,7 @@ function start(){
  synthesized=ranks.map(()=>false);pinned=-1;warrants=0
  outfit()
  Object.assign(p,{salvos:0,charge:0,screen:[0,0,0],loot:[],buffs:{},dropAt:nextRelic()})
- resume();announce('NORTH TO EARTH   ·   Avoid large debris   ·   Gold beacons mark discoveries')
+ resume();announce('BLUE CHEVRONS   ·   Next gate     ✦     GOLD   ·   Discovery')
 }
 function resume(){overlay('play','',[])}
 function cycleName(n){return 'New Game +'+(n>1?n:'')}
@@ -755,8 +809,7 @@ function upgrade(redraw=false,synthesisRoll=rand(),ascensionRoll=rand(),rollType
   add(weapons.length+systems.indexOf(s),title,systemRank(s)+1,'+'+gain+'<br>'+p[key]+unit+' → '+nextValue(s)+unit+(detail?'<br>'+detail:''),()=>improve(s),'system')
  }
  if(!cards.length){
-  p.shield=p.maxShield
-  if(bonus)announce('All upgrades complete · Shields restored')
+  if(bonus){p.shield=p.maxShield;announce('All upgrades complete · Shields restored')}
   if(state==='draft')resume()
   return
  }
@@ -865,7 +918,7 @@ function flyBy(e,victim,velocity,dt){
  const nx=dx/d,ny=dy/d
  const vx=victim===p?velocity.x:0,vy=victim===p?velocity.y:0
  e.passTime+=dt
- if((p.clearing||e.captain!=null)&&dist(e,p)>550){
+ if((p.clearing||e.captain!=null||e.hunter&&!e.committed&&e.exitAngle===undefined)&&dist(e,p)>550){
   e.a=angle(e,p)
   Object.assign(e,polar(e,e.a,dt*440))
   e.committed=false;e.passTime=0
@@ -937,7 +990,7 @@ const captains=[
 ]
 function musterCaptain(){
  p.captainAt??=t+24+rand()*6
- if(t<p.captainAt||boss||p.clearing||stage>=sectors.length||t-entered<8||gate()-(270-p.y)<1100||foes.some(e=>e.captain!=null))return
+ if(t<p.captainAt||boss||p.clearing||stage>=sectors.length||t-entered<8||gate()-along()<1100||foes.some(e=>e.captain!=null))return
  const k=sectors[stage][2]
  p.musters??=[0,0,0]
  const id=k*2+(p.musters[k]++%2),[name,range,,hint]=captains[id]
@@ -978,6 +1031,84 @@ function commandVolley(e,a,aim,launch){
   case 5:
    for(let j=-4;j<=4;j++)launch(a+j*.18,242-Math.abs(j)*24,damage)
    spread(a,3,.28,135)
+ }
+}
+// Count new ground, not throttle input. Retracing the same short loop cannot
+// reset pursuit. Outbound and return legs each earn their own progress.
+const pursuitNames=['Infernal Hunt','Machine Grid','Caliphate Pincer']
+function pursuitTier(seconds){
+ return seconds<45?0:Math.min(4,1+Math.floor((seconds-45)/25))
+}
+function pursuit(dt){
+ if(stage>=sectors.length||boss||p.clearing){delete p.pursuit;return}
+ const h=p.pursuit??={idle:0,elapsed:0,forward:stage*leg,out:0,back:0,
+  tier:0,wings:0,volleys:0,marks:[],nextWing:0,nextStrike:0}
+ const u=branchFraction(stage,p),onSpur=u>.06&&dist(p,branch(stage,u))<680
+ const k=sectors[stage][2]
+ h.elapsed+=dt;h.idle+=dt
+ let moved=false
+ if(onSpur||h.out>.1&&u<.06&&dist(p,branch(stage,0))<700){
+  if(u>h.out+.05){h.out=u;moved=true}
+  if(h.out-u>h.back+.05){h.back=h.out-u;moved=true}
+ }else if(along()>h.forward+420&&inside){
+  h.forward=along();moved=true
+ }
+ if(moved)h.idle=0
+ // A full excursion buys up to two extra minutes before sector overtime.
+ const seconds=Math.max(h.idle,h.elapsed-135-60*(h.out+h.back))
+ h.warning=Math.ceil(45-seconds)
+ const tier=pursuitTier(seconds)
+ if(!tier){
+  if(h.tier)announce('Pursuit broken   ·   Keep moving')
+  h.tier=0;h.marks=[];return
+ }
+ if(tier!==h.tier){
+  h.tier=tier;h.nextWing=0;h.nextStrike=0
+  announce(pursuitNames[k].toUpperCase()+'   ·   Tier '+tier+'   ·   Evade marked strikes')
+ }
+ if(active('emp')){h.marks=[];return}
+ if((h.nextWing-=dt)<=0){
+  sendHunters(k,tier,h.wings++)
+  h.nextWing=23-tier*3
+ }
+ if((h.nextStrike-=dt)<=0){
+  siegeVolley(h,k,tier)
+  h.nextStrike=15-tier*2.5
+ }
+ resolveMarks(h,dt,0)
+}
+function sendHunters(k,tier,n){
+ const count=4+2*tier,axis=n*2.4
+ for(let j=0;j<count&&foes.length<120;j++){
+  const side=j%2?1:-1,row=Math.floor(j/2)
+  // Demons converge in a wedge, drones form a ring, ships split into two wings.
+  const a=axis+(k===0?side*(.07+row*.16):k===1?j*2*Math.PI/count:
+   side*Math.PI/2+(row-(count/2-1)/2)*.17)
+  const edge=Math.min(halfViewX/Math.abs(Math.cos(a)),halfViewY/Math.abs(Math.sin(a)))
+  const e=enemy(k)
+  Object.assign(e,polar(p,a,edge+38+(k===0?row*32:0)),{
+   hunter:tier,special:k===0?j%3===0:j%2===0,formation:0,timer:.95+row*.14,
+   hp:Math.round((110+stage*38+t*.38)*tier*(1+5*p.cycle)),r:e.r+4
+  })
+  flightPlan(e,j,side)
+  if(k===0)e.ram=!e.special&&j%3===1
+  if(k===1)e.spin=n%2?1:-1
+ }
+ wave++
+}
+function siegeVolley(h,k,tier){
+ const a=h.volleys++*Math.PI/4
+ const mark=(q,r,delay)=>{
+  const duration=2.1-.16*tier+delay
+  h.marks.push({x:q.x,y:q.y,r,left:duration,duration,damage:[0,34,62,94,138][tier]})
+ }
+ mark(p,80+tier*7,0)
+ if(k===0){
+  for(let j=0;j<tier+1;j++)mark(polar(p,a+2*Math.PI*j/(tier+1),195),64,.34)
+ }else if(k===1){
+  for(let j=0;j<4;j++)mark(polar(p,a+j*Math.PI/2,162),60,.24)
+ }else{
+  for(const side of [-1,1])for(let j=1;j<=tier;j++)mark(polar(p,a,side*j*135),56,j*.16)
  }
 }
 function sendWave(){
@@ -1473,10 +1604,19 @@ function helm(dt){
  const span=dt-Math.min(dt,duration)*.5
  const nextX=p.x+p.vx*dt+dx*fraction*span
  const nextY=p.y+p.vy*dt+dy*fraction*span
- p.x=clamp(nextX,-7300,8260)
- p.y=clamp(nextY,270-(stage<sectors.length?gate()-46:finish+120),570)
- p.vx=p.x===nextX?p.vx+dx*fraction:0
- p.vy=p.y===nextY?p.vy+dy*fraction:0
+ p.x=nextX;p.y=nextY
+ p.vx+=dx*fraction;p.vy+=dy*fraction
+ const f=frameFor(),d=along(),side=across(p)
+ const lower=f.sector.bearing==null?-300:stage*leg-550
+ const edge=f.sector.bearing==null?7780:9300
+ const forward=clamp(d,lower,stage<sectors.length?gate()-46:finish+120)
+ const lateral=clamp(side,-edge,edge)
+ if(d!==forward||side!==lateral){
+  Object.assign(p,world(forward,lateral))
+  const v=d===forward?p.vx*f.sin-p.vy*f.cos:0
+  const w=side===lateral?p.vx*f.cos+p.vy*f.sin:0
+  p.vx=v*f.sin+w*f.cos;p.vy=-v*f.cos+w*f.sin
+ }
  const turn=Number(keys.has('e')||flightKeys.has('right'))-Number(keys.has('q')||flightKeys.has('left'))
  if(turn)p.bank+=turn*dt*3.6
  else if(!strafeLock&&!keys.has('shift')&&steering){
@@ -1508,6 +1648,7 @@ function tick(dt){
  const keepRange=Math.max(1250,ranks[1]?weaponRange(1)+50:0,ranks[BOW]?weaponRange(BOW)+50:0)
  if(!p.clearing&&(!boss||boss.hp>0))foes=foes.filter(e=>e===boss||e.captain!=null||e.frozenUntil>t||dist(e,p)<keepRange)
  if(t>=6&&t-dt<6)announce(briefings[0])
+ pursuit(dt)
  if(ranks[IRONS])haulLines(dt)
  fire(dt)
  flyGuards(dt)
@@ -1523,8 +1664,7 @@ function tick(dt){
   }else if(stunned)recoil(e,dt)
   else if(k===3){
    const movementTime=t-(e.frozenTime||0)
-   e.y=270-gate()+155+60*Math.sin(movementTime*1.5)
-   e.x=480+295*Math.sin(movementTime*.85)
+   Object.assign(e,world(gate()-155-60*Math.sin(movementTime*1.5),295*Math.sin(movementTime*.85)))
    bombard(e,dt,velocity)
   }
   else if(e.hook?.damage&&e.captain==null){
@@ -1538,10 +1678,10 @@ function tick(dt){
    e.formation=0
    flyBy(e,victim,velocity,dt)
   }
-  if(!stunned&&!e.ram&&e.exitAngle===undefined&&(e.timer-=dt*(1+Math.min(1.5,.45*p.cycle)))<=0&&(k===3||d<600)){
+  if(!stunned&&!e.ram&&e.exitAngle===undefined&&(e.timer-=dt*(1+Math.min(1.5,.45*p.cycle)+.18*(e.hunter||0)))<=0&&(k===3||d<600)){
    e.timer=e.special?[2.4,3.6,2.6][k]:[3.3,2.7,3.4,.95][k]
    const aim=k===1&&victim===p?angle(e,{x:p.x+velocity.x*.85,y:p.y+velocity.y*.85}):a
-   const launch=(dir,v,damage)=>shoot(e,dir,v*(1+Math.min(.75,.22*p.cycle)),damage,red,5,{bad:true,faction:e.faction,curl:k===0&&e.special?(dir<a?-.16:.16):0,ordnance:k===3?2:e.special?1:0})
+   const launch=(dir,v,damage)=>shoot(e,dir,v*(1+Math.min(.75,.22*p.cycle)),damage*(1+.3*(e.hunter||0)),red,5,{bad:true,faction:e.faction,curl:k===0&&e.special?(dir<a?-.16:.16):0,ordnance:k===3?2:e.special?1:0})
    hostileSound(k===3?globalThis.PilgrimFX?.bosses[gateStyle()]:e.special?['spit','repeater','lancer'][k]:['bolt','drone','cruiser'][k],e)
    if(k===3)barrage(e,a,launch)
    else if(e.captain!=null)commandVolley(e,a,aim,launch)
@@ -1662,7 +1802,7 @@ function tick(dt){
  if(p.clearing){
   if(!foes.length)breach()
  }else if(stage<sectors.length&&(spawn-=dt)<=0&&foes.length<120)sendWave()
- if(stage===sectors.length&&dist(p,{x:480,y:270-finish})<95)return end(true)
+ if(stage===sectors.length&&dist(p,world(finish))<95)return end(true)
  if(!p.recall&&p.freeUpgrades>0){
   p.freeUpgrades--
   upgrade('bonus')
@@ -1856,6 +1996,10 @@ function paintEnemyShot(s){
  c.restore()
 }
 function hostile(e){
+ if(e.hunter){
+  const v={x:e.x,y:e.y-e.r-6}
+  for(const side of [-1,1])line(v,{x:v.x+side*7,y:v.y-6},amber,3)
+ }
  if(e.stun>0){
   const center={x:e.x,y:e.y-e.r-6}
   for(let j=0;j<3;j++){
@@ -1913,10 +2057,31 @@ function drawDebris(q){
  }
  c.restore()
 }
+function courseMarkers(){
+ const d=along(),stop=destination()
+ // Show a local course cue even when the next bend is off screen.
+ if(!boss&&!p.clearing&&!nearBranch(.12,900)&&dist(p,world(stop))>190){
+  const a=angle(p,coursePoint(Math.min(stop,d+780)))
+  const tip=polar(p,a,143)
+  for(const side of [-1,1]){
+   const tail=polar(tip,a+Math.PI+side*.64,21)
+   line(tip,tail,'#08162d',8);line(tip,tail,blue,4)
+  }
+ }
+ for(let v=Math.max(stage*leg,Math.ceil((d-1050)/350)*350);v<Math.min(stop-100,d+1050);v+=350){
+  const q=coursePoint(v),a=angle(coursePoint(v-60),coursePoint(v+60))
+  if(dist(q,p)<95)continue
+  for(const back of [0,14]){
+   const tip=polar(q,a,-back)
+   for(const side of [-1,1])line(tip,polar(tip,a+Math.PI+side*.72,17),back?'#74cbff69':'#a3eaffbc',4)
+  }
+ }
+}
 function corridor(){
+ courseMarkers()
  nearbyDebris(halfViewX+50,halfViewY+50,drawDebris)
  if(stage<sectors.length){
-  const returning=discoveries.includes(stage),dir=route[stage].side*(returning?-1:1)
+  const returning=discoveries.includes(stage)
   for(let n=2;n<33;n++){
    const q=branch(stage,n/33)
    if(Math.abs(p.x-q.x)>halfViewX+20||Math.abs(p.y-q.y)>halfViewY+20)continue
@@ -1927,20 +2092,20 @@ function corridor(){
   }
   const mouth=branch(stage,0)
   if(!returning&&Math.abs(mouth.y-p.y)<295&&Math.abs(mouth.x-p.x)<400)
-   label((dir<0?'←  ':'')+'DISTANT SIGNAL'+(dir>0?'  →':''),mouth.x,mouth.y-26,17)
+   label('DISTANT SIGNAL  '+arrow(angle(mouth,branch(stage,.035))),mouth.x,mouth.y-26,17)
  }
  if(stage===sectors.length){
-  const q={x:480,y:270-finish}
-  ring(q,95,gold);ring(q,80,blue);label('EARTH',480,q.y,22)
+  const q=world(finish)
+  ring(q,95,gold);ring(q,80,blue);label('EARTH',q.x,q.y,22)
   return
  }
- const q=site(stage),gy=270-gate()
+ const q=site(stage)
  if(!discoveries.includes(stage)&&Math.abs(q.y-p.y)<halfViewY+90){
   ring(q,53+4*Math.sin(t*3),gold);ring(q,38,gold);ship(q,2)
   label('✦  SIGNAL',q.x,q.y+78,18)
  }
- line({x:-7300,y:gy},{x:8260,y:gy},red,5)
- for(let i=-5;i<=5;i++)box(475+i*100,gy-7,10,14,gold)
+ line(world(gate(),-9400),world(gate(),9400),red,5)
+ for(let i=-5;i<=5;i++)line(world(gate()-7,i*100),world(gate()+7,i*100),gold,10)
 }
 function paintEscort(q,stranded=false){
  c.save();c.translate(q.x,q.y);c.rotate(stranded?-.48:q.bank);c.scale(3,3)
@@ -1968,10 +2133,6 @@ function paintFleet(){
 }
 // Cache the gilded chart. Moving contacts and the heading needle are live.
 let chartCache
-function chartPoint(x,v){
- const base=stage<sectors.length?stage*leg:finish-leg
- return {x:clamp(102+(x-480)*.011,20,184),y:clamp(191-(v-base)*101/leg,86,194)}
-}
 function paintChart(){
  const tile=document.createElement('canvas')
  tile.width=188;tile.height=172
@@ -1994,47 +2155,51 @@ function paintChart(){
  for(const y of [79,200]){
   g.fillStyle='#866031';g.fillRect(16,y,172,1)
  }
- const end=stage===sectors.length,base=end?finish-leg:stage*leg
- const rose={x:end||route[stage].side===1?43:161,y:112}
- for(let i=0;i<8;i++){
-  const a=i*Math.PI/4
-  path([polar(rose,a-.36,5),polar(rose,a,i%2?10:17),polar(rose,a+.36,5)],'#74613f')
+ const end=stage===sectors.length,base=stage*leg
+ const road=Array.from({length:97},(_,j)=>coursePoint(base+(destination()-base)*j/96))
+ const branchPoints=end?[]:Array.from({length:73},(_,j)=>branch(stage,j/72))
+ const points=[...road,...branchPoints]
+ const xs=points.map(q=>q.x),ys=points.map(q=>q.y)
+ const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...ys),bottom=Math.max(...ys)
+ const scale=Math.min(148/(right-left||1),84/(bottom-top||1),.036)
+ const plot=q=>({x:clamp(102+(q.x-(left+right)/2)*scale,20,184),
+  y:clamp(140+(q.y-(top+bottom)/2)*scale,86,194)})
+ g.lineJoin='round';g.lineCap='round'
+ const roadMap=road.map(plot)
+ path(roadMap,'#233a51',Math.min(18,2100*scale))
+ path(roadMap,'#628599',1.6)
+ for(const j of [18,48,78]){
+  const q=roadMap[j],a=angle(roadMap[j-2],roadMap[j+2])
+  path([polar(q,a-2.45,4),q,polar(q,a+2.45,4)],blue,1.3)
  }
- g.beginPath();g.arc(rose.x,rose.y,13,0,Math.PI*2);g.strokeStyle='#625136';g.stroke()
- const road=[]
- for(let j=0;j<=96;j++){
-  const v=base+leg*j/96,L=lanes(v),q=chartPoint(L.x,v)
-  road.push(q)
-  g.fillStyle='#233a51';g.fillRect(q.x-L.width*.011,q.y-1,L.width*.022,2)
- }
- path(road,'#628599',1.6)
  if(!end){
-  const spur=Array.from({length:73},(_,j)=>{const q=branch(stage,j/72);return chartPoint(q.x,270-q.y)})
+  const spur=branchPoints.map(plot)
   g.lineJoin='round'
   path(spur,'#34293b',9);path(spur,'#a57941',5);path(spur,'#4d392a',3)
  }
- return {tile,route,stage}
+ return {tile,route,stage,plot}
 }
 function radar(){
- const d=270-p.y,end=stage===sectors.length,goal=end?finish:gate()
+ const d=along(),end=stage===sectors.length,goal=end?finish:gate()
  const title=end?'Earth Orbit':sectors[stage][0]
- const plot=chartPoint
  if(chartCache?.route!==route||chartCache.stage!==stage)chartCache=paintChart()
+ const {plot}=chartCache
  c.drawImage(chartCache.tile,8,52)
  label(title.toUpperCase(),102,73,12,gold)
- const gy=plot(480,goal).y
- if(end){ring({x:102,y:gy},6,blue,true);ring({x:102,y:gy},9,gold)}
+ const point=plot(world(goal))
+ if(end){ring(point,6,blue,true);ring(point,9,gold)}
  else{
-  const q=site(stage),mark=plot(q.x,270-q.y),found=discoveries.includes(stage)
+  const q=site(stage),mark=plot(q),found=discoveries.includes(stage)
   label(found?'✓':'✦',mark.x,mark.y+5,17,found?'#c7b290':gold)
   const ink=p.clearing?amber:red
-  box(90,gy,24,2,ink)
-  for(const x of [89,113])box(x,gy-4,3,9,ink)
+  const a=angle(world(goal),world(goal,1))
+  line(polar(point,a,-10),polar(point,a,10),ink,2)
+  for(const side of [-1,1])ring(polar(point,a,side*10),2.6,ink,true)
  }
  for(const e of foes){
-  const mark=plot(e.x,270-e.y)
+  const mark=plot(e)
   if(e===boss||e.captain!=null){
-   const ship=plot(p.x,d)
+   const ship=plot(p)
    // A sector covers several screens. Offset close contacts along their bearing.
    const q=dist(ship,mark)<16?polar(ship,angle(p,e),16):mark
    label('♛',clamp(q.x,24,180),clamp(q.y,91,190)+5,16,'#ff715b')
@@ -2042,36 +2207,39 @@ function radar(){
   else if(dist(p,e)>420)box(mark.x-1,mark.y-1,2,2,'#fa7656')
  }
  for(const g of p.loot){
-  const q=plot(g.x,270-g.y)
+  const q=plot(g)
   ring(q,4,'#17122a',true);ring(q,3,pickupInfo(g.kind)[1],true)
  }
  if(p.order===1){
   const q=distress()
   box(10,224,184,23,'#030a19e8')
   if(q){
-   const mark=plot(q.x,270-q.y)
+   const mark=plot(q)
    box(mark.x-5,mark.y-1.5,10,3,rescueColor);box(mark.x-1.5,mark.y-5,3,10,rescueColor)
-   const arrow=['→','↘','↓','↙','←','↖','↑','↗'][(Math.round(angle(p,q)*4/Math.PI)+8)%8]
-   label('✚  RESCUE  '+arrow+'  '+Math.ceil(dist(p,q)),102,240,13,rescueColor)
+   label('✚  RESCUE  '+arrow(angle(p,q))+'  '+Math.ceil(dist(p,q)),102,240,13,rescueColor)
   }else label('ESCORTS READY  '+p.escorts.filter(e=>e.ready<=t).length+' / '+p.escorts.length,102,240,12,rescueColor)
  }
- const dot=plot(p.x,d)
+ const dot=plot(p)
  ring(dot,7,'#071525',true)
  c.save();c.translate(dot.x,dot.y);c.rotate(p.bank)
  c.beginPath();c.moveTo(0,-7);c.lineTo(5,6);c.lineTo(0,3);c.lineTo(-5,6);c.fillStyle=ivory;c.fill()
  c.restore()
- const onBranch=stage<sectors.length&&branchFraction(stage,p.x)>.18&&clearance(p)>-450
- const goalText=onBranch?(discoveries.includes(stage)?'Return to Passage':'Signal  '+Math.ceil(dist(p,site(stage)))):(end?'Earth':'Gate '+(stage+1)+' / '+sectors.length)+'   ·   ↑ '+Math.max(0,Math.ceil(goal-d))
+ const onBranch=nearBranch(.18,950)
+ const goalText=onBranch?(discoveries.includes(stage)?'Return to Passage':'Signal  '+Math.ceil(dist(p,site(stage)))):(end?'Earth':'Gate '+(stage+1)+' / '+sectors.length)+'   ·   '+bearingArrow()+' '+Math.max(0,Math.ceil(goal-d))
  label(goalText,102,215,12,onBranch?gold:blue)
  box(768,54,180,43,'#030a19e8')
  label('EARTH   '+clamp(Math.floor(d*100/finish),0,100)+'%',858,71,13)
  label(p.clearing?'Reinforcements cut off':stage===sectors.length?'Passage clear':'Hostile density  ×'+pressure().toFixed(1),858,89,12,'#ff947d')
+ const h=p.pursuit
+ if(h&&(h.tier||h.warning<=10)){
+  box(750,98,198,24,'#160e1bf2')
+  label(h.tier?pursuitNames[sectors[stage][2]]+' · '+h.tier+'/4':'Advance! Pursuit in '+h.warning+'s',849,115,13,amber)
+ }
  if(!inside){
-  const center={x:lanes(d).x,y:p.y}
-  const spur=stage<sectors.length?branch(stage,branchFraction(stage,p.x)):center
-  const safe=dist(p,center)-lanes(d).width<dist(p,spur)-550?center:spur
-  const arrows=['→','↘','↓','↙','←','↖','↑','↗']
-  label('DEBRIS FIELD   ·   OPEN SPACE '+arrows[(Math.round(angle(p,safe)*4/Math.PI)+8)%8],480,112,16,'#ffad72')
+  const center=coursePoint(d)
+  const spur=stage<sectors.length?branch(stage,branchFraction(stage,p)):center
+  const safe=dist(p,center)-lanes(d,stage).width<dist(p,spur)-550?center:spur
+  label('DEBRIS FIELD   ·   OPEN SPACE '+arrow(angle(p,safe)),480,112,16,'#ffad72')
  }
 }
 // Decorative animation uses elapsed time only. No combat RNG or hit tests.
@@ -2362,7 +2530,7 @@ function bossMeter(e,x,y,w,h){
  for(let i=1;i<=2;i++)box(x+w*i/3-1,y-1,2,h+2,ivory)
 }
 function bossBanner(e){
- // Keep the gatekeeper visible as it enters from the north.
+ // Keep the gatekeeper visible during its approach.
  if(270+(e.y-p.y)*zoom<147){
   box(750,101,198,68,'#05091df5')
   label(sectors[stage][1].toUpperCase(),849,120,13,gold)
@@ -2385,7 +2553,7 @@ function draw(){
  box(0,0,960,540,'#04091b')
  skyFields.paint()
  for(const [x,y,s] of stars)box(((x-p.x*s*.55)%960+960)%960,((y-p.y*s*.55)%540+540)%540,s>.94?2:1,1,s>.78?'#afc6eb':'#405176')
- const r=18+clamp((270-p.y)/finish,0,1)**2*450
+ const r=18+clamp(along()/finish,0,1)**2*450
  c.imageSmoothingEnabled=false
  halo({x:870+r*.46,y:260},r*1.46,blue,.25)
  c.drawImage(earth,870-r*.54,260-r,r*2,r*2)
@@ -2394,6 +2562,7 @@ function draw(){
  if(p.order===1)paintFleet()
  for(const f of fx)if(f.wake||f.burn)paintEffect(f,t)
  if(boss)dangerZones(boss)
+ else if(p.pursuit?.marks.length)dangerZones(p.pursuit)
  for(const e of foes){
   if(e!==boss&&!visibleAt(e,110))continue
   if(e.type===3||e.captain!=null)halo(e,e.r*3.6,colors[e.type],.32)
@@ -2469,7 +2638,7 @@ function scoreState(){
  const duck=!['play','draft','story'].includes(state)
  if(boss)return [11+gateStyle(),Math.min(1,.56+.13*(bossPhase(boss)-1)+foes.length/65),duck]
  if(stage===sectors.length)return [1,.24,duck]
- const exploring=branchFraction(stage,p.x)>.22&&Math.abs(site(stage).y-p.y)<1900
+ const exploring=nearBranch(.22,800)
  const cue=exploring||state==='story'?1:[2,3,4,8,9,10][gateStyle()]
  let density=0
  for(const e of foes)density+=clamp((860-dist(p,e))/450,0,1)

@@ -358,7 +358,7 @@ for(let mask=0;mask<16;mask++){
  assert.equal(wave,0)
  resume();spawn=0;tick(.02)
  assert.equal(wave,1)
- start();stage=sectors.length-1;p.y=270-gate()+170;navigation(0)
+ start();stage=sectors.length-1;Object.assign(p,world(gate()-170));navigation(0)
  boss.hp=0;spawn=0;tick(.02)
  assert.equal(stage,sectors.length)
  resume();spawn=0;tick(.02)
@@ -384,7 +384,7 @@ for(let mask=0;mask<16;mask++){
 }
 // Captains alternate independently. Time, attack phase and HP survive a reload.
 for(let k=0;k<3;k++){
- start();stage=phase=k;p.y=270-stage*leg;spawn=999;ranks.fill(0)
+ start();stage=phase=k;Object.assign(p,world(stage*leg));spawn=999;ranks.fill(0)
  musterCaptain()
  assert.ok(p.captainAt>=24&&p.captainAt<=30)
  for(let j=0;j<2;j++){
@@ -407,7 +407,7 @@ for(let k=0;k<3;k++){
   assert.equal(gems.length,9);gems=[];shots=[]
  }
  p.captainAt=0;p.clearing=true;musterCaptain();assert.equal(foes.length,0)
- p.clearing=false;p.y=270-gate()+160;navigation(0);musterCaptain();assert.equal(foes.length,1)
+ p.clearing=false;Object.assign(p,world(gate()-160));navigation(0);musterCaptain();assert.equal(foes.length,1)
 }
 // Captain drops stack with the normal item clock and never replace XP.
 {
@@ -900,10 +900,10 @@ for(let i=0;i<sectors.length;i++){
  resume()
  tick(.01)
  assert.equal(discoveries.length,i+1)
- p.x=480;p.y=270-gate()+47
+ Object.assign(p,world(gate()-47))
  keys.add('w')
  tick(.05)
- assert.ok(p.y>=270-gate()+46)
+ assert.ok(along()<=gate()-46+1e-6)
  assert.equal(boss.type,3)
  assert.equal(boss.maxHp,sectors[i][3])
  const old=JSON.parse(snapshot())
@@ -961,7 +961,7 @@ legacy.arks=['old ark']
 restore(legacy)
 assert.deepEqual(arks,['The Reef Ark','The Ironwood Ark','The Deep Ark'])
 resume()
-p.x=480;p.y=270-finish
+Object.assign(p,world(finish))
 tick(.01)
 assert.match(panel.innerHTML,/King Has Returned/)
 start()
@@ -1218,6 +1218,108 @@ assert.ok(panel.innerHTML.includes('6 / 6 discovered'))
   assert.ok(target.hp<10000,weapons[id][0])
   draw()
  }
+}
+// Each bearing preserves course geometry, controls and the gate plane.
+{
+ start()
+ assert.equal(route[0].bearing,0)
+ for(let i=1;i<route.length;i++){
+  const turn=(route[i].bearing-route[i-1].bearing+8)%8
+  assert.ok([1,2,6,7].includes(turn))
+ }
+ for(let b=0;b<8;b++){
+  start();stage=1;route[stage].bearing=b
+  const v=leg+4900,q=world(v,-634)
+  assert.ok(Math.abs(along(q)-v)<.00001&&Math.abs(across(q)+634)<.00001)
+  Object.assign(p,world(gate()-47))
+  target={x:world(gate()+100).x-p.x,y:world(gate()+100).y-p.y}
+  for(let j=0;j<10;j++)helm(.05)
+  assert.ok(Math.abs(along()-gate()+46)<.00001)
+  navigation(0);assert.ok(boss)
+  const dest=site(stage)
+  restore(JSON.parse(snapshot()))
+  assert.ok(dist(dest,site(stage))<.001)
+ }
+}
+// Fly a whole chart using the helm, including each outbound and return leg.
+{
+ start()
+ const steer=(q,reach=55)=>{
+  for(let n=0;dist(q,p)>reach;n++){
+   assert.ok(n<400)
+   target={x:q.x-p.x,y:q.y-p.y}
+   t+=.05;helm(.05);inside=clearance(p)>0;pursuit(.05)
+   assert.ok(inside)
+   if(stage===sectors.length)assert.ok(!p.pursuit)
+   else assert.equal(p.pursuit.tier,0)
+  }
+ }
+ for(let i=0;i<sectors.length;i++){
+  const fork=(i+route[i].offset)*leg
+  for(let d=i*leg;d<fork;d+=300)steer(coursePoint(d))
+  for(let j=0;j<=60;j++)steer(branch(i,j/60),38)
+  for(let j=60;j>=0;j--)steer(branch(i,j/60),38)
+  for(let d=fork;d<gate()-100;d+=300)steer(coursePoint(d))
+  steer(world(gate()-120))
+  navigation(0);assert.ok(boss)
+  breach();assert.ok(!p.pursuit)
+ }
+ steer(world(finish))
+ assert.ok(dist(p,world(finish))<95)
+}
+// A stalled fleet gets warnings, a local strike pattern and single-faction waves.
+for(let k=0;k<3;k++){
+ start();stage=phase=k;Object.assign(p,coursePoint(stage*leg))
+ for(let j=0;j<40;j++)pursuit(1)
+ assert.equal(p.pursuit.warning,5);assert.equal(foes.length,0)
+ restore(JSON.parse(snapshot()));resume()
+ for(let j=0;j<5;j++)pursuit(1)
+ assert.equal(p.pursuit.tier,1)
+ assert.equal(p.pursuit.marks.length,[3,5,3][k])
+ assert.equal(foes.length,6)
+ assert.ok(foes.every(e=>e.type===k&&e.hunter===1))
+ draw()
+ const shield=p.shield
+ restore(JSON.parse(snapshot()));resume()
+ pursuit(1)
+ assert.equal(p.shield,shield-34)
+ Object.assign(p,coursePoint(stage*leg+500));pursuit(.01)
+ assert.equal(p.pursuit.tier,0);assert.equal(p.pursuit.marks.length,0)
+ for(let j=0;j<121;j++){
+  Object.assign(p,coursePoint(stage*leg+(j%2)*500))
+  pursuit(1)
+ }
+ assert.equal(p.pursuit.tier,4)
+ assert.ok(foes.some(e=>e.hunter===4))
+ takeRelic('emp');pursuit(.1);assert.equal(p.pursuit.marks.length,0)
+ boss=enemy(3);pursuit(.1);assert.ok(!p.pursuit)
+ boss=null;p.clearing=true;pursuit(.1);assert.ok(!p.pursuit)
+}
+{
+ start();pursuit(.01)
+ p.pursuit.elapsed=181;pursuit(.05)
+ assert.equal(p.pursuit.tier,1)
+ const legacy=JSON.parse(snapshot())
+ legacy.version=5;legacy.stage=2;delete legacy.p.pursuit
+ restore(legacy)
+ assert.deepEqual(world(leg*2+200),{x:480,y:270-leg*2-200})
+}
+// Even a fully upgraded stationary ship cannot outheal late strike volleys.
+{
+ start()
+ for(const s of systems)for(let i=0;i<10;i++)improve(s)
+ ranks.fill(10);synthesized.fill(true)
+ p.shield=0;upgrade(true);assert.equal(p.shield,0)
+ upgrade('bonus');assert.equal(p.shield,p.maxShield)
+ p.hp=p.maxHull=520;p.shield=p.maxShield=220
+ for(let i=0;i<3000&&p.hp>0;i++){
+  t+=.1;p.ifr-=.1
+  p.hp=Math.min(p.maxHull,p.hp+p.hullRegen*.1)
+  p.shield=Math.min(p.maxShield,p.shield+.1*(p.shieldRegen+1.6))
+  pursuit(.1)
+  foes=[]
+ }
+ assert.ok(p.hp<=0&&p.pursuit.tier===4)
 }
 `,env)
 console.log('Voyage smoke test passed')
