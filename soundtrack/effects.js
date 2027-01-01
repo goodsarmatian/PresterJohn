@@ -90,6 +90,11 @@ globalThis.PilgrimFX=(()=>{
   prince:[[0,.56,87,326,.51,.28,.052],[.06,.41,312,61,.52,.37]],
   fortress:[[0,.42,162,83,.55,.07],[.023,.25,988,327,.36,0],[.15,.27,724,240,.36,0]],
   battery:[[0,.51,307,46,.68,.15],[.016,.36,1784,201,.28,.13],[.12,.26,391,62,.39,.3]],
+  // Engine spin-down, deck ruptures and the final shockwave.
+  foundering:[[0,.85,310,32,.42,.21],[0,.43,235,43,.68,.75],
+   [.22,.39,441,103,.51,.84],[.47,.48,328,51,.55,.64],[.65,.25,108,1350,.33,.24],
+   [.88,1.75,159,35,.95,.41],[.88,.71,1250,66,.87,.89],[.91,1.62,81,39,.57,.11],
+   [.96,1.5,653,610,.16,0],[1.15,.84,390,85,.51,.87]],
   blast:[[0,.44,164,40,.8,.6],[.015,.32,323,88,.48,.86]]
  }
  const bosses=['harrower','foundry','admiral','prince','fortress','battery']
@@ -152,7 +157,7 @@ globalThis.PilgrimFX=(()=>{
   }
   let enemyNext=0,sequence=0
   function play(key,high=false,x=0,distance=0){
-   const now=ctx.currentTime,enemy=typeof key==='string'
+   const now=ctx.currentTime,loss=key==='foundering',enemy=typeof key==='string'&&!loss
    if(ctx.state!=='running'||distance>690||now<(next.get(key)||0)||enemy&&now<enemyNext)return
    if(enemy)enemyNext=now+.115
    next.set(key,now+(enemy?.32:key>=player.length?[.44,.29,.72,.9,.43,.084,.34,.61,.56,.63,.57,1.97,.28,.73,.8,1][key-player.length]:key===3?.22:.065))
@@ -161,8 +166,8 @@ globalThis.PilgrimFX=(()=>{
    const s=ctx.createBufferSource(),g=ctx.createGain()
    s.buffer=cache.get(id)
    // Vary mechanical transients independently of gameplay randomness.
-   s.playbackRate.value=key===4||key>=player.length?1:1+.028*Math.sin(++sequence*2.4)
-   g.gain.value=enemy?.078*(1-.8*distance/690):[.36,.25,.25,.26,.31,.29,.25,.31,.27,.28,.31,.29,.32,.34,.32,.23,.29,.32,.26,.32,.32,.32,.24,.3,.34,.54][key]
+   s.playbackRate.value=loss||key===4||key>=player.length?1:1+.028*Math.sin(++sequence*2.4)
+   g.gain.value=loss?.5:enemy?.078*(1-.8*distance/690):[.36,.25,.25,.26,.31,.29,.25,.31,.27,.28,.31,.29,.32,.34,.32,.23,.29,.32,.26,.32,.32,.32,.24,.3,.34,.54][key]
    s.connect(g);g.connect(pan(arms,Math.max(-.8,Math.min(.8,x/580))))
    s.start()
   }

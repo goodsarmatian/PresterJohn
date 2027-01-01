@@ -713,10 +713,104 @@ function newGamePlus(){
  if(previous.ascension!=null)installAscension(previous.ascension)
  announce(cycleName(p.cycle).toUpperCase()+'   ·   The blockade returns')
 }
-function end(win){
- endingCue=win?7:6
- const {gain,newOrders}=settle(win)
+// Capture the battlefield once, without the flagship or HUD. The wreck
+// runs on its own clock so combat, rewards and voyage time stay frozen.
+let loss
+function loseFlagship(){
+ p.hp=0
+ overlay('sinking','',[])
+ const result=settle(false)
  remember()
+ draw()
+ const field=document.createElement('canvas')
+ field.width=960;field.height=540
+ field.getContext('2d').drawImage(canvas,0,0)
+ loss={field,result,age:0}
+ globalThis.PilgrimMusic?.fire('foundering')
+ wreckFrame(0)
+}
+function wreckFrame(dt){
+ if(state!=='sinking')return
+ const age=loss.age+=dt
+ const rupture=age-.88,drift=Math.max(0,rupture)
+ const zoomIn=calmSky?1:1+.72*(1-Math.exp(-3*age))
+ c.save()
+ c.translate(480,270)
+ c.imageSmoothingEnabled=false
+ c.drawImage(loss.field,-480*zoomIn,-270*zoomIn,960*zoomIn,540*zoomIn)
+ c.globalAlpha=Math.min(.76,age*.79)
+ box(-480,-270,960,540,'#040311')
+ c.globalAlpha=1
+ c.scale(zoom*zoomIn,zoom*zoomIn)
+ const turn=p.bank+(calmSky?0:Math.min(.88,age)**2*.31)
+ const center={x:0,y:0}
+ c.rotate(turn)
+ if(rupture<0){
+  // The engines gutter out, then ammunition cooks off along the decks.
+  const tail={x:0,y:42}
+  halo(tail,80,blue,Math.max(0,.6-age*1.6))
+  c.save();c.translate(-Math.round(p.x),-Math.round(p.y))
+  ship(p,4.5,t+age,0)
+  c.restore()
+  for(const [x,y,start] of [[-18,20,0],[14,11,.22],[-9,-17,.47],[3,1,.65]]){
+   const u=(age-start)/.45
+   if(u<0||u>1)continue
+   const q={x,y},size=1-u
+   c.globalAlpha=size
+   halo(q,76,amber,1);ring(q,6+19*u,'#ff6734')
+   ring(q,11*size,ivory,true)
+   if(!calmSky)sparks(q,u,57,gold,9)
+  }
+  c.globalAlpha=1
+  halo(center,85,ivory,Math.max(0,age-.58)*3)
+ }else{
+  const force=calmSky?.24:1
+  const spread=force*(1-Math.exp(-drift*2.6))
+  const heat=Math.exp(-drift*3)
+  // Throw each plate along its own radial trajectory with residual tumble.
+  for(let y=0;y<hull.length;y++)for(let x=0;x<hull[y].length;x++){
+   const ink=palette[hull[y][x]]
+   if(!ink)continue
+   const j=y*13+x,dx=x-6,dy=y-8.5
+   const a=Math.atan2(dy,dx)+.42*Math.sin(j*41)
+   const speed=62+205*Math.sin(j*17.3)**2
+   const r=speed*(spread+force*drift*.21)
+   c.save()
+   c.translate(dx*4.5+Math.cos(a)*r,dy*4.5+Math.sin(a)*r)
+   c.rotate(drift*force*(j%11-5))
+   c.globalAlpha=clamp(1-drift*(.39+.13*(j%4)),0,1)
+   box(-2,-2,5,5,ink)
+   box(-2,-2,5,1.5,j%3?amber:ivory)
+   if(j%7===0)halo(center,30,amber,.7)
+   c.restore()
+  }
+  if(!calmSky){
+   c.globalAlpha=Math.max(0,1-drift*1.24)
+   ring(center,23+spread*330,'#ffb65d')
+   ring(center,17+spread*317,'#ffe9b8')
+   sparks(center,spread,290,amber,37)
+   c.globalAlpha=heat
+   line({x:-430,y:0},{x:430,y:0},gold,4)
+   line({x:0,y:-225},{x:0,y:225},ivory,2)
+  }
+  c.globalAlpha=1
+  halo(center,230+spread*155,'#ff5421',heat)
+  halo(center,169,ivory,heat)
+  ring(center,(calmSky?19:54)*heat,'#fff8d5',true)
+ }
+ c.restore()
+ c.save();c.globalAlpha=clamp((age-1.78)*.65,0,.55)
+ box(0,0,960,540,'#01030b');c.restore()
+ if(age>=2.65){
+  const {result}=loss
+  loss=null
+  end(false,result)
+ }
+}
+function end(win,result){
+ endingCue=win?7:6
+ const {gain,newOrders}=result||settle(win)
+ if(!result)remember()
  overlay('end','<small>'+clock()+' &nbsp; ✦ &nbsp; '+countText(kills,'enemy','enemies')+' destroyed</small><h1>'+(win?'The King Has Returned':'The Flagship Has Fallen')+'</h1><p>'+countText(stage,'gate')+' cleared · '+arks.length+' of 3 arks saved'+(win?'<br>'+(arks.length?'Arks in Earth orbit · '+arks.join(' · '):'The landing fleet arrives without the living arks.'):'')+'</p><small>+'+countText(gain,'crown')+' · Treasury '+fleet.crowns+'</small><span>'+(newOrders.length?'Unlocked · '+newOrders.join(' · '):'1 crown at 10 kills · +1 per 50 kills · +3 per gate · +2 per discovery · +1 per ark · +6 for victory')+'</span><nav><button>Royal Shipyard</button><button>New Voyage</button>'+(win?'<button class="plus">'+cycleName(p.cycle+1)+' ›</button>':'')+'</nav><footer>'+(win?'Keep your build and level · Enemy hull ×'+(8+7*p.cycle)+' · Boss hull ×'+(6+5*p.cycle)+' · Faster waves<br>':'')+(temporary?'Session only · Storage unavailable':'Esc · Title Screen')+'</footer>',[()=>shipyard(),start,...(win?[newGamePlus]:[])])
 }
 function needed(){return 5+Math.ceil(level*2.6)}
@@ -1801,7 +1895,7 @@ function tick(dt){
  if(p.hp<=0&&p.reserve){
   p.reserve=false;p.hp=30;p.ifr=3;announce('ROYAL RESERVE   ·   Emergency repairs complete')
  }
- if(p.hp<=0)return end(false)
+ if(p.hp<=0)return loseFlagship()
  // Resolve kills before a scheduled wave so none can spawn on the killing frame.
  if(boss&&boss.hp<=0)defeatBoss()
  if(p.clearing){
@@ -1849,14 +1943,14 @@ function paintExhaust(){
  }
  c.restore()
 }
-function ship(q,scale,time=t){
- c.save();c.translate(Math.round(q.x),Math.round(q.y));c.rotate(q.bank||0);c.scale(scale,scale);c.translate(-.5,0)
+function ship(q,scale,time=t,bank=q.bank||0){
+ c.save();c.translate(Math.round(q.x),Math.round(q.y));c.rotate(bank);c.scale(scale,scale);c.translate(-.5,0)
  for(let y=0;y<hull.length;y++)for(let x=0;x<hull[y].length;x++){
   const color=palette[hull[y][x]]
   if(color)box(x-6,y-9,1,1,color)
  }
  box(-1,-2,3,3,'#b51d28');box(0,-2,1,3,gold);box(-1,-1,3,1,gold)
- box(0,9,1,Math.floor(2+Math.sin(time*35)*2),blue)
+ if(state!=='sinking')box(0,9,1,Math.floor(2+Math.sin(time*35)*2),blue)
  if(q===p){
   // Armor rails, lit decks and a raised heraldic panel.
   c.scale(.25,.25)
@@ -2613,6 +2707,7 @@ function draw(){
  for(const g of gems)if(Math.abs(p.x-g.x)<=halfViewX+10&&Math.abs(p.y-g.y)<=halfViewY+10)paintGem(g)
  paintRecall()
  for(const g of p.loot)if(Math.abs(g.x-p.x)<halfViewX+90&&Math.abs(g.y-p.y)<halfViewY+70)paintRelic(g)
+ if(state==='sinking'){c.restore();return}
  paintArmaments()
  if(p.ascension>=THUNDERBOLT)paintMiracleShip()
  else if(p.ascension!=null)paintRegalia()
@@ -2659,6 +2754,7 @@ function draw(){
 }
 let endingCue=6,lastMix=-200
 function scoreState(){
+ if(state==='sinking')return [6,.04,false]
  if(state==='end')return [endingCue,endingCue===7?.62:.04,false]
  if(['cover','yard','settings','chronicles'].includes(state)||!p||(['slots','arsenal','gallery','codex'].includes(state)&&returnMode==='cover'))return [0,.36,false]
  const duck=!['play','draft','story'].includes(state)
@@ -2678,7 +2774,8 @@ function frame(now){
   globalThis.PilgrimMusic.update(...scoreState(),now)
  }
  if(state==='cover')titleScene.frame(now)
- else if(state==='play'){tick(dt);draw()}
+ else if(state==='play'){tick(dt);if(state!=='sinking')draw()}
+ else if(state==='sinking')wreckFrame(dt)
  else if(state==='fusion')fusionFrame(dt)
  else if(state==='gallery')compareWeapons(now/1000)
  requestAnimationFrame(frame)

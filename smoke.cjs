@@ -983,6 +983,16 @@ assert.match(panel.innerHTML,/King Has Returned/)
 start()
 p.hp=0
 tick(.01)
+assert.equal(state,'sinking')
+assert.equal(scoreState()[0],6)
+const finalClock=t,finalCrowns=fleet.crowns
+for(let i=0;i<52;i++)wreckFrame(.05)
+assert.equal(state,'sinking')
+assert.ok(!panel.innerHTML.includes('Has Fallen'))
+wreckFrame(.06)
+assert.equal(t,finalClock)
+assert.equal(fleet.crowns,finalCrowns)
+assert.equal(state,'end')
 assert.match(panel.innerHTML,/Has Fallen/)
 // The shipyard persists independently from combat saves.
 store.clear()
@@ -1062,8 +1072,11 @@ p.hp=0
 tick(.01)
 assert.equal(p.hp,30)
 assert.equal(p.reserve,false)
+assert.equal(state,'play')
 p.hp=0
 tick(.01)
+assert.equal(state,'sinking')
+wreckFrame(2.7)
 assert.equal(state,'end')
 fleet.crowns=10000
 saveFleet()
@@ -1426,6 +1439,8 @@ const makeNode=()=>({connect(){},start(){buffers.push(this.buffer)},gain:{set va
 const context={currentTime:0,state:'running',createGain:makeNode,createBufferSource:makeNode,
  createBuffer(){return {copyToChannel(b){this.data=b}}}}
 const mixer=audio.install(context)
+mixer.play('blast');mixer.play('foundering')
+assert.deepEqual(buffers.at(-1).data,audio.samples('foundering'))
 const voices=new Set()
 for(let i=0;i<=25;i++){
  const voice=audio.samples(i)
