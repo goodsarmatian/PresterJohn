@@ -48,7 +48,7 @@ start()
 slots('cover')
 buttons[1].onclick()
 assert.equal(state,'pause')
-for(let i=0;i<6;i++){
+for(let i=0;i<sectors.length;i++){
  stage=i
  let length=0
  for(let j=1;j<=200;j++){
@@ -91,7 +91,7 @@ for(const s of systems)improve(s)
 assert.equal(p.hp,132)
 assert.equal(p.shield,44)
 hit(50)
-assert.equal(p.hp,128.5)
+assert.equal(p.hp,127.5)
 assert.equal(p.shield,0)
 spawn=10
 gems.push({x:p.x+118,y:p.y,life:10})
@@ -161,7 +161,7 @@ for(let mask=0;mask<16;mask++){
  restore(old)
  assert.ok(systems.every((s,i)=>systemRank(s)===(i<8?3:0)))
  assert.deepEqual([p.radius,p.armor,p.maxShield,p.shield,p.maxHull,p.hp,p.speed,p.power,p.reach,p.area],
-  [248.2,15,82,72,216,196,30,70,30,30])
+  [248.2,9,82,72,216,196,30,70,30,30])
  restore(JSON.parse(snapshot()))
  assert.ok(systems.every((s,i)=>systemRank(s)===(i<8?3:0)))
  start()
@@ -169,9 +169,9 @@ for(let mask=0;mask<16;mask++){
   improve(s)
   assert.equal(systemRank(s),i)
  }
- assert.deepEqual([p.radius,p.maxHull,p.maxShield,p.armor],[228,240,80,50])
+ assert.deepEqual([p.radius,p.maxHull,p.maxShield,p.armor],[228,240,80,30])
  assert.deepEqual([attackRate(),weaponDamage(100),areaRadius(100),weaponRange(1)],[2,200,200,2200])
- hit(100);assert.equal(p.shield,30)
+ hit(100);assert.equal(p.shield,10)
  ranks=[0,10,0,0,0,0];spawn=99
  takeRelic('volley')
  const targetShip=Object.assign(enemy(1),{x:p.x,y:p.y-100,hp:10000,frozenUntil:10})
@@ -358,11 +358,56 @@ for(let mask=0;mask<16;mask++){
  assert.equal(wave,0)
  resume();spawn=0;tick(.02)
  assert.equal(wave,1)
- start();stage=5;p.y=270-gate()+170;navigation(0)
+ start();stage=sectors.length-1;p.y=270-gate()+170;navigation(0)
  boss.hp=0;spawn=0;tick(.02)
- assert.equal(stage,6)
+ assert.equal(stage,sectors.length)
  resume();spawn=0;tick(.02)
  assert.equal(foes.length,0)
+}
+// Six-gate saves stay on their own chart and defensive ranks migrate once.
+{
+ start()
+ assert.equal(leg,12600)
+ assert.equal(sectors.length,12)
+ assert.equal(finish,152300)
+ const legacy=JSON.parse(snapshot())
+ legacy.version=3;legacy.route.length=6;legacy.stage=5
+ Object.assign(legacy.p,{y:270-6*8400+270,armor:25,hullRegen:3,shieldRegen:7})
+ restore(legacy)
+ assert.deepEqual([leg,gate(),p.armor,p.hullRegen,p.shieldRegen],[8400,50400,15,1.2,3.5])
+ restore(JSON.parse(snapshot()));resume()
+ assert.equal(p.armor,15)
+ navigation(0);assert.equal(boss.maxHp,22800)
+ boss.hp=0;tick(.01);assert.equal(stage,6)
+ resume();p.y=270-finish;tick(.01);assert.equal(state,'end')
+ start();assert.equal(leg,12600)
+}
+// Captains alternate independently. Time, attack phase and HP survive a reload.
+for(let k=0;k<3;k++){
+ start();stage=phase=k;p.y=270-stage*leg;spawn=999;ranks.fill(0)
+ musterCaptain()
+ assert.ok(p.captainAt>=24&&p.captainAt<=30)
+ for(let j=0;j<2;j++){
+  t=p.captainAt-.01;musterCaptain();assert.equal(foes.length,0)
+  t+=.02;musterCaptain()
+  assert.ok(p.captainAt-t>=44&&p.captainAt-t<=58)
+  assert.equal(foes[0].captain,2*k+j)
+  Object.assign(foes[0],{x:p.x+300,y:p.y,timer:0,passTime:25})
+  tick(.02);draw()
+  const first=foes[0]
+  assert.equal(first.exitAngle,undefined)
+  assert.equal(first.salvo,1)
+  assert.equal(shots.length,[6,22,12,8,6,12][first.captain])
+  assert.ok(shots.every(s=>s.bad&&s.faction===k&&s.ordnance===1&&Number.isFinite(s.a+s.v)))
+  const next=p.captainAt
+  restore(JSON.parse(snapshot()));resume()
+  assert.equal(p.captainAt,next);assert.equal(foes[0].hp,first.hp)
+  t=next;musterCaptain();assert.equal(foes.length,1)
+  p.captainAt=t+45;foes[0].hp=0;tick(.01)
+  assert.equal(gems.length,9);gems=[];shots=[]
+ }
+ p.captainAt=0;p.clearing=true;musterCaptain();assert.equal(foes.length,0)
+ p.clearing=false;p.y=270-gate()+160;navigation(0);musterCaptain();assert.equal(foes.length,1)
 }
 // Both regeneration cards can be selected, stack in combat and respect caps.
 {
@@ -375,13 +420,13 @@ for(let mask=0;mask<16;mask++){
   buttons[cards[1].includes(name)?0:1].onclick()
  }
  pickRegen('Hull Regeneration');pickRegen('Shield Regeneration')
- assert.equal(p.hullRegen,.5);assert.equal(p.shieldRegen,1)
+ assert.equal(p.hullRegen,.2);assert.equal(p.shieldRegen,.5)
  p.hp=50;p.shield=20;p.ifr=.48
  restore(JSON.parse(snapshot()));resume()
  for(let j=0;j<20;j++)tick(.05)
- assert.ok(Math.abs(p.hp-50.5)<1e-6&&Math.abs(p.shield-21)<1e-6)
+ assert.ok(Math.abs(p.hp-50.2)<1e-6&&Math.abs(p.shield-20.5)<1e-6)
  p.ifr=-5;tick(.05)
- assert.ok(Math.abs(p.shield-21.13)<1e-6)
+ assert.ok(Math.abs(p.shield-20.605)<1e-6)
  p.hp=p.maxHull-.01;p.shield=p.maxShield-.01
  tick(.05)
  assert.equal(p.hp,p.maxHull);assert.equal(p.shield,p.maxShield)
@@ -564,7 +609,7 @@ for(const fps of [20,60,120]){
  assert.ok(shots.length&&shots.every(s=>s.seek&&s.v===620))
  for(let i=0;i<6;i++){
   resume();stage=i;boss=enemy(3);boss.maxHp=boss.hp
-  assert.equal(scoreState()[0],11+i)
+  assert.equal(scoreState()[0],11+gateStyle())
   hostile(boss);gallery(i);compareWeapons(.6);compareWeapons(1.2)
  }
 }
@@ -766,7 +811,7 @@ for(let i=0;i<6;i++){
  assert.match(panel.innerHTML,/Synthesized/)
 }
 start()
-for(let i=0;i<6;i++){
+for(let i=0;i<sectors.length;i++){
  xp=0
  assert.equal(stage,i)
  Object.assign(p,site(i))
@@ -785,7 +830,7 @@ for(let i=0;i<6;i++){
  const priorBoss=old.foes[old.boss]
  delete priorBoss.maxHp
  delete priorBoss.marks
- priorBoss.hp=[760,1550,2400,3650,5100,7000][i]/2
+ priorBoss.hp=[760,1550,2400,3650,5100,7000][gateStyle()]/2
  restore(old)
  assert.equal(healthFraction(boss),.5)
  assert.equal(bossPhase(boss),2)
@@ -993,7 +1038,7 @@ assert.ok(panel.innerHTML.includes('6 / 6 discovered'))
  level=35;xp=12;warrants=3;improve(systems[7]);p.hp=41
  p.buffs.might=t+10
  const oldRoute=voyageKey(),oldArea=p.area,loadout=equipped()
- stage=6
+ stage=sectors.length
  end(true)
  assert.ok(panel.innerHTML.includes('New Game +'))
  buttons[2].onclick()

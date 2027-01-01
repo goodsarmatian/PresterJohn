@@ -17,7 +17,32 @@ Bombay Rockets keep their assigned target until it dies or leaves play. They can
 
 Fly north. The upper-left radar shows your position, the whole sector and its gold detour. Asteroids and wreckage become larger and more common toward the edges. Large obstacles damage you on contact. Small fragments are harmless. Follow gold chevrons to recover log entries, system ranks and repairs. The chevrons reverse after pickup. Allow roughly a minute for the round trip, plus combat. Three branches also shelter arks. Enemy density increases with elapsed combat time. Reading and menu time are free.
 
-Fight through the Outer Darkness, Graveyard of Worlds, Gates of Jupiter, Red Dominion, Broken Moon and Siege of Earth. The first three sectors introduce the factions separately. White-tusked demons commit to a ramming pass. Ranged wings split left and right, circle their target, avoid active fires and break away after a firing pass. Later they engage one another. Each crossing has a three-phase boss. The two dividers on the health bar mark faster attack phases. Leave the red bombardment circles before the inner rings close. Destroying the gatekeeper restores full hull and shields immediately and stops reinforcements. Destroy all remaining ships to open the gate and earn a warrant. Red arrows mark offscreen survivors. Enter the Earth beacon after the last crossing to win.
+New voyages cross 12 sectors of 12,600 units each. Existing six-sector saves keep their original chart until the next voyage. Defensive ranks carry over at the revised values. The chart shows your heading, gate distance, gold discovery, teal rescue signal and approaching threats. A red crown marks the bearing of a captain or gatekeeper.
+
+| Gate | Sector | Gatekeeper |
+| --- | --- | --- |
+| 1 | Outer Darkness | The Harrower |
+| 2 | Graveyard of Worlds | The Foundry |
+| 3 | Gates of Jupiter | The Grand Admiral |
+| 4 | Red Dominion | The Red Prince |
+| 5 | Broken Moon | The Lunar Fortress |
+| 6 | The Brass Strait | The Corsair Queen |
+| 7 | Cinder Shoals | The Maw of Dis |
+| 8 | Silent Meridian | The Orrery |
+| 9 | The Pearl Road | The Vizier |
+| 10 | Ashen Choir | The Bell Eater |
+| 11 | High Orbit | The Star Citadel |
+| 12 | Siege of Earth | The Last Battery |
+
+A captain can appear after 24–30 seconds of flight. Further arrivals are spaced at least 44–58 seconds apart and wait for a clear approach. Only one captain hunts you at a time. Each drops nine XP diamonds. Each faction alternates two captains.
+
+| Fleet | Hostile fire | Captains |
+| --- | --- | --- |
+| Infernal Host | Red cinders with forked tails | Ash Reaver closes in with twin fans. Cinder Abbot spins two staggered rings. |
+| Machine Colonies | Magenta squares | Axis Warden rotates four volleys. Prism Engine fires at your current and predicted positions. |
+| Caliphate | Amber lances | Saffron Falcon fires a staggered run. Pearl Corsair curves a fan of shots across your path. |
+
+The first three sectors introduce the factions separately. White-tusked demons commit to a ramming pass. Ranged wings split left and right, circle their target, avoid active fires and break away after a firing pass. Later they engage one another. Each crossing has a three-phase boss. The two dividers on the health bar mark faster attack phases. Leave the red bombardment circles before the inner rings close. Destroying the gatekeeper restores full hull and shields immediately and stops reinforcements. Destroy all remaining ships to open the gate and earn a warrant. Red arrows mark offscreen survivors. Enter the Earth beacon after the last crossing to win.
 
 A fresh voyage resets weapons, Synthesis upgrades, warrants and in-flight system ranks. Royal Shipyard purchases and your chosen standing order carry over. The ship’s log tracks discoveries, attempts and furthest progress when local storage is available. There is no minimum run count.
 
@@ -66,7 +91,7 @@ Cathedral Bells clear enemy shots in a 125–225 unit radius, deal 16–46 base 
 Every ordinary card on every level-up and redraw rolls independently for a 70% chance of a stat upgrade and a 30% chance of a weapon upgrade or new weapon. Cards cannot repeat within a draw. If either pool runs out, the remaining choices come from the other pool.
 
 - XP collection adds 11.4 units of attraction radius.
-- Damage reduction adds 5 percentage points (50% maximum) before shields absorb the hit.
+- Damage reduction adds 3 percentage points (30% maximum) before shields absorb the hit.
 - Shield capacity adds 4 points to current and maximum shields.
 - Hull integrity adds 12 points to current and maximum hull.
 - Attack speed adds 10% of base firing rate and guard orbit speed.
@@ -74,8 +99,8 @@ Every ordinary card on every level-up and redraw rolls independently for a 70% c
 - Weapon range adds 10% of base reach to culverins, lance beams, rockets, canisters and reflected shards.
 - AoE radius adds 10% of base radius to rocket explosions, bell pulses and Greek Fire fields. Both upgrades apply to Synthesis weapons.
 
-- Hull regen restores 0.5 hull per second per rank, up to 5 per second.
-- Shield regen restores 1 shield per second per rank, up to 10 per second, in addition to normal delayed recharge. Both regeneration effects work under fire.
+- Hull regen restores 0.2 hull per second per rank, up to 2 per second.
+- Shield regen restores 0.5 shield per second per rank, up to 5 per second, in addition to normal delayed recharge. Both regeneration effects work under fire.
 
 Each system caps at ten ranks. See [the combat design](DESIGN.md) for the Synthesis recipes.
 
@@ -89,16 +114,19 @@ Start the voyage or select Play audio on the title screen. Press **M** to mute o
 
 Compare standard and Synthesis firing sounds under Royal Arsenal → Compare animations. Weapon sounds play per volley. Enemy sounds have distance attenuation and a shared rate limit. The Space layer mixes two slowly shifting stereo textures independently of the score. Ambience and weapons are exclusive to game playback.
 
-The game synthesizes the music locally. The three layers of each cue start together. Nearby enemies bring up a sustained low octave and then a fuller organ-like voice. No percussion is used. Ordinary sector cues play through once before switching, with a 5.5-second overlap. Fleeting branch visits do not change the track. Victory and defeat can interrupt a cue. Clearing the area reverses the mix without restarting the chant. Each boss has a dedicated theme that fades in after 0.65 seconds and builds through its three phases. Pausing lowers the level. Hidden tabs fade to silence.
+The game synthesizes the music locally. The three layers of each cue start together. Nearby enemies bring up a sustained low octave and then a fuller organ-like voice. No percussion is used. Ordinary sector cues play through once before switching, with a 5.5-second overlap. Fleeting branch visits do not change the track. Victory and defeat can interrupt a cue. Clearing the area reverses the mix without restarting the chant. Gatekeepers share six themes. Each has a score that fades in after 0.65 seconds and builds through its three phases. Pausing lowers the level. Hidden tabs fade to silence.
 
 | Scene | Cue |
 | --- | --- |
 | Title and fleet assembly | Veni Creator Spiritus |
 | Departure, side passages and the final approach | Ave Maris Stella |
-| Outer Darkness and Red Dominion | Dies Irae |
-| Graveyard of Worlds and Broken Moon | De Profundis |
-| Gates of Jupiter and Siege of Earth | Pange Lingua |
-| Gatekeepers | Vexilla Regis |
+| Outer Darkness and Cinder Shoals | Dies Irae |
+| Red Dominion and Ashen Choir | Veni Sancte Spiritus |
+| Graveyard of Worlds and Silent Meridian | De Profundis |
+| Broken Moon | Lauda Sion |
+| Gates of Jupiter, The Brass Strait, The Pearl Road and High Orbit | Pange Lingua |
+| Siege of Earth | Palästinalied |
+| Gatekeepers | Six battle arrangements |
 | Defeat | In Paradisum |
 | Victory | Te Deum |
 

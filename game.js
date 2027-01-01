@@ -16,15 +16,15 @@ const angle=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x)
 const polar=(p,a,r)=>({x:p.x+Math.cos(a)*r,y:p.y+Math.sin(a)*r})
 const systems=[
  ['XP Pickup Radius','radius',114,11.4,' units','Collect XP from farther away.'],
- ['Damage Reduction','armor',0,5,'%','Take less damage from every hit.'],
+ ['Damage Reduction','armor',0,3,'%','Take less damage from every hit.'],
  ['Shield Capacity','maxShield',40,4,'','Gain 4 shield points now and raise the maximum.'],
  ['Hull Integrity','maxHull',120,12,' HP','Repair 12 HP and raise maximum hull by 12.'],
  ['Attack Speed','speed',0,10,'%','Shorten weapon cooldowns.'],
  ['Attack Damage','power',0,10,'%','Increase weapon damage.'],
  ['Weapon Range','reach',0,10,'%','Extend the reach of guns, beams, rockets and canisters.'],
  ['Effect Radius','area',0,10,'%','Widen rocket blasts, bell pulses and fire pools.'],
- ['Hull Regeneration','hullRegen',0,.5,' HP/s','Repair hull even under fire.'],
- ['Shield Regeneration','shieldRegen',0,1,' shield/s','Restore shields under fire. Normal recharge still applies.']
+ ['Hull Regeneration','hullRegen',0,.2,' HP/s','Repair hull even under fire.'],
+ ['Shield Regeneration','shieldRegen',0,.5,' shield/s','Restore shields under fire. Normal recharge still applies.']
 ]
 function statValue(value){return Math.round(value*10)/10}
 function systemRank([,key,base,step]){return Math.round((p[key]-base-(p.bonuses?.[key]||0))/step)}
@@ -56,7 +56,7 @@ const baseRanges=[340,1100,710,0,0,440],fuseTime=.42
 function weaponRange(i){return baseRanges[i]*(1+p.reach/100)}
 function areaRadius(base){return base*(1+p.area/100)}
 // World coordinates. North is Earthward. The chart is generated once per run.
-const sectors=[
+const originalSectors=[
  ['Outer Darkness','The Harrower',0,2400],
  ['Graveyard of Worlds','The Foundry',1,4800],
  ['Gates of Jupiter','The Grand Admiral',2,7600],
@@ -64,7 +64,7 @@ const sectors=[
  ['Broken Moon','The Lunar Fortress',1,16400],
  ['Siege of Earth','The Last Battery',1,22800]
 ]
-const finds=[
+const originalFinds=[
  ['The Three Kings','The royal observatory has charted a gap in the debris. Every eleven minutes the stars behind it disappear in perfect order. The watch plots the outline of a cloaked fleet and sends its solution to the shield crews.',2],
  ['The Reef Ark','A distress call comes from a ship carrying a living sea. Its reef has survived three hull breaches. The crew show our shipwrights how they grew new bulkheads across the wounds.',3,true],
  ['The Toll at Jupiter','A Caliphate patrol offers safe passage for the price of one machine core. The quartermaster bargains them down to the casing. Their customs scanner can find a grain of metal at a thousand miles.',0],
@@ -72,7 +72,38 @@ const finds=[
  ['The War for a Stone','Two machine colonies have spent nine generations fighting over the same piece of the Moon. As the rock splits, both fleets turn on the larger half. Our engineers salvage a twelve-gun loader from the smaller one.',4],
  ['The Deep Ark','The great hunters of the Western Ocean have gone silent in their tanks. Then every one turns toward Earth. The hydrophones pick up an answering call beneath the ice. The gunners borrow the array to focus their fire.',5,true]
 ]
-const leg=8400, finish=leg*sectors.length+1100
+// Keep saved six-gate charts in their original coordinate system.
+const campaign=[...originalSectors.slice(0,5),
+ ['The Brass Strait','The Corsair Queen',2,20200],
+ ['Cinder Shoals','The Maw of Dis',0,24500],
+ ['Silent Meridian','The Orrery',1,29000],
+ ['The Pearl Road','The Vizier',2,34300],
+ ['Ashen Choir','The Bell Eater',0,40200],
+ ['High Orbit','The Star Citadel',2,46800],
+ ['Siege of Earth','The Last Battery',1,55000]
+]
+const chronicles=[...originalFinds.slice(0,5),
+ ['The Brass Astrolabe','A customs skiff drifts in the wake of the corsairs. Its pilot left a course scratched into the back of her astrolabe. Our gunners use the marks to sight along the curve of the strait.',6],
+ ['The Glassmakers','The furnaces of a glassworks still burn in the wreckage. The master offers us a crate of hollow spheres. In the powder room, one breaks into a thousand perfect needles.',7],
+ ['The Quiet Yard','A repair arm salutes our pennant. It has waited three centuries for a ship bearing the royal seal. The shipwrights bring its smallest apprentices aboard.',8],
+ ['The Pearl Divers','The divers have strung their lamps between two wrecks. Each pearl lights the next as the current passes. Our shield crews copy the circuit before we cast off.',9],
+ ['The Empty Stalls','The choir fled, leaving six great pipes tuned to the enemy guns. A single note from the lowest pipe turns an incoming shell aside. We lash it beneath the keel.',1],
+ ['The Last Courier','A courier from Earth has spent her last fuel crossing the blockade. She brings a list of firing windows, timed to the second by the bells of a hundred cities.',4],
+ originalFinds[5]
+]
+let sectors,finds,leg,finish
+function setCourse(short){
+ sectors=short?originalSectors:campaign
+ finds=short?originalFinds:chronicles
+ leg=short?8400:12600
+ finish=leg*sectors.length+1100
+}
+setCourse(false)
+// Match each gate to a faction score and attack family.
+const gateStyles=[0,1,2,3,4,2,0,1,2,3,2,5]
+function gateStyle(){return sectors===originalSectors?stage:gateStyles[stage]}
+function logIndex(){return sectors===originalSectors||stage<5?stage:stage===campaign.length-1?5:stage+1}
+
 let stage,entered,route,discoveries,inside,logbook
 // Fleet progress is shared by all slots. Each voyage carries its own starting bonuses.
 const projects=[
@@ -214,7 +245,7 @@ function chart(){
  route=sectors.map((_,i)=>({side:rand()<.5?-1:1,bend:rand()*310-155,offset:.42+rand()*.16}))
 }
 function lanes(d){
- const i=clamp(Math.floor(d/leg),0,5),r=route[i],u=clamp(d/leg-i,0,1)
+ const i=clamp(Math.floor(d/leg),0,sectors.length-1),r=route[i],u=clamp(d/leg-i,0,1)
  return {x:480+Math.sin(u*Math.PI*2)*420+Math.sin(u*Math.PI)*r.bend,
   width:1090+160*Math.cos(2*Math.PI*u)}
 }
@@ -233,7 +264,7 @@ function branchFraction(i,x){
 function clearance(q){
  const L=lanes(270-q.y)
  const main=L.width-Math.abs(q.x-L.x)
- if(stage>=6||main>240)return main
+ if(stage>=sectors.length||main>240)return main
  const tip=branch(stage,branchFraction(stage,q.x))
  return Math.max(main,550-dist(q,tip))
 }
@@ -269,7 +300,7 @@ function gate(){return (stage+1)*leg}
 function discover(){
  const [name,story,index]=finds[stage],s=systems[index]
  discoveries.push(stage)
- if(!logbook.found.includes(stage)){logbook.found.push(stage);remember()}
+ if(!logbook.found.includes(logIndex())){logbook.found.push(logIndex());remember()}
  const ark=!!finds[stage][3]
  if(ark)arks.push(name)
  let gains=0
@@ -288,7 +319,7 @@ function flyFleet(dt){
  if(q&&p.hp>0&&dist(q,p)<=rescueRadius){
   p.escorts.push({...q,sector:stage,ready:t})
   effect(q,rescueRadius,rescueColor,.55)
-  announce('Ship rescued   ·   Point defense online   ·   '+p.escorts.length+' / 6')
+  announce('Ship rescued   ·   Point defense online   ·   '+p.escorts.length+' / '+sectors.length)
  }
  p.escorts.forEach((e,i)=>{
   const row=1+Math.floor(i/2),a=p.bank+Math.PI/2
@@ -320,7 +351,7 @@ function navigation(dt){
   boss=enemy(3)
   const hp=sectors[stage][3]*(1+5*p.cycle)
   Object.assign(boss,{x:480,y:270-gate()+140,faction:sectors[stage][2],hp,maxHp:hp,timer:1.1,salvo:0,specialTimer:3.2,marks:[]})
-  announce(sectors[stage][1].toUpperCase()+'   ·   Destroy the gatekeeper')
+  until=0
  }
 }
 function defeatBoss(){
@@ -341,7 +372,7 @@ function breach(){
  stage++;warrants++;entered=t;phase=Math.min(3,stage);specialistSeen=false
  boss=null;foes=[];shots=[];fx=[];gems=[];p.loot=[];spawn=1.4
  xp+=12+stage*3;remember()
- announce(stage===6?'PASSAGE OPEN   ·   Reach the Earth beacon':sectors[stage][0].toUpperCase()+'   ·   Warrant earned')
+ announce(stage===sectors.length?'PASSAGE OPEN   ·   Reach the Earth beacon':sectors[stage][0].toUpperCase()+'   ·   Warrant earned')
 }
 function healthFraction(e){return clamp(e.hp/e.maxHp,0,1)}
 function bossPhase(e){return healthFraction(e)>2/3?1:healthFraction(e)>1/3?2:3}
@@ -353,7 +384,18 @@ function barrage(e,a,launch){
  const fan=(count,gap,v,dir=a)=>{
   for(let j=0;j<count;j++)launch(dir+(j-(count-1)/2)*gap,v+tier*12,17+stage+tier)
  }
- e.timer=[1.28,1.42,1.36,1.18,1.35,1.08][stage]*(1-tier*.13)
+ e.timer=[1.28,1.42,1.36,1.18,1.35,1.08][gateStyle()]*(1-tier*.13)*(stage>=5&&sectors===campaign?.88:1)
+ if(sectors===campaign&&stage>=5){
+  switch(stage){
+   case 5:fan(4+tier,.135,241,a-.32);fan(4+tier,.135,241,a+.32);return
+   case 6:for(let j=0;j<3;j++)fan(5+tier,.18,182,n*.42+j*2.094);return
+   case 7:fan(12,Math.PI/6,166,n*.19);fan(12,Math.PI/6,207,-n*.19);return
+   case 8:for(let j=0;j<3;j++)fan(3+tier,.16,155+j*51,a+(j-1)*.24);return
+   case 9:fan(13,.21,169,a);fan(5+tier,.17,252,a+Math.sin(n)*.45);return
+   case 10:for(let j=0;j<4;j++)fan(4+tier,.13,212,n*.31+j*Math.PI/2);fan(1,0,318);return
+   case 11:fan(18,Math.PI/9,172,n*.28);fan(9+tier,.19,243,a);fan(3,.24,306,a+(n%2?.22:-.22));return
+  }
+ }
  switch(stage){
   case 0:fan(5+2*tier,.24,187);break
   case 1:fan(14,Math.PI/7,148,n*.24);fan(1+tier,.18,212);break
@@ -368,22 +410,22 @@ function bombard(e,dt,velocity){
  const tier=bossPhase(e)-1
  e.specialTimer-=dt
  if(e.specialTimer<=0&&dist(e,p)<840){
-  e.specialTimer=5.4-.45*stage-.52*tier
+  e.specialTimer=5.4-.45*Math.min(5,stage)-.52*tier
   const mark=(q,r,delay=0)=>{
    const duration=1.14-.09*tier+delay
    e.marks.push({x:q.x,y:q.y,r,left:duration,duration})
   }
-  const axis=angle(e,p)
+  const axis=angle(e,p)+(stage>=5&&sectors===campaign?e.salvo*.49:0)
   mark(p,76+tier*7)
-  if(stage===0&&tier)mark(polar(p,axis,143),65,.26)
-  if(stage===1)for(const side of [-1,1])mark(polar(p,0,side*164),70,.16)
-  if(stage===2)for(const step of [1,2,3]){
+  if(gateStyle()===0&&tier)mark(polar(p,axis,143),65,.26)
+  if(gateStyle()===1)for(const side of [-1,1])mark(polar(p,0,side*164),70,.16)
+  if(gateStyle()===2)for(const step of [1,2,3]){
    const dir=Math.hypot(velocity.x,velocity.y)>0?Math.atan2(velocity.y,velocity.x):axis
    mark(polar(p,dir,step*117),67,.21*step)
   }
-  if(stage===3)for(let j=0;j<4;j++)mark(polar(p,axis+j*Math.PI/2,185),69,.38)
-  if(stage===4)for(let j=0;j<6;j++)mark(polar(p,axis+j*Math.PI/3,222),64,j*.11)
-  if(stage===5)for(let j=1;j<=7;j++)mark(polar(p,axis+j*1.1,105+j*24),77,j*.14)
+  if(gateStyle()===3)for(let j=0;j<4;j++)mark(polar(p,axis+j*Math.PI/2,185),69,.38)
+  if(gateStyle()===4)for(let j=0;j<6;j++)mark(polar(p,axis+j*Math.PI/3,222),64,j*.11)
+  if(gateStyle()===5)for(let j=1;j<=7;j++)mark(polar(p,axis+j*1.1,105+j*24),77,j*.14)
  }
  e.marks=e.marks.filter(m=>{
   m.left-=dt
@@ -442,13 +484,19 @@ function arsenal(from){
  }),()=>gallery(),codex,back])
 }
 function snapshot(){
- return JSON.stringify({version:3,stage,entered,route,discoveries,inside,phase,specialistSeen,mixedWave,wave,p,t,spawn,foes,
+ return JSON.stringify({version:4,stage,entered,route,discoveries,inside,phase,specialistSeen,mixedWave,wave,p,t,spawn,foes,
   shots:shots.map(s=>({...s,pierce:s.pierce&&[...s.pierce].map(e=>foes.indexOf(e)).filter(i=>i>=0)})),
   gems,fx,level,xp,kills,ranks,cool,arks,boss:foes.indexOf(boss),notice,until,evolved:synthesized,warrants,starter,pinned})
 }
 function restore(s){
- if(![1,2,3].includes(s.version)||!s.route||!s.p)throw Error('Invalid save')
+ if(![1,2,3,4].includes(s.version)||!s.route||!s.p)throw Error('Invalid save')
  ;({stage,entered,route,discoveries,inside,phase,specialistSeen,mixedWave,wave,p,t,spawn,foes,shots,gems,fx,level,xp,kills,ranks,cool,arks,notice,until,evolved:synthesized,warrants,starter,pinned}=s)
+ setCourse(route.length===6)
+ if(s.version<4){
+  if(s.version>=3)p.armor=3*Math.round(p.armor/5)
+  p.hullRegen=statValue(.2*Math.round((p.hullRegen||0)/.5))
+  p.shieldRegen=.5*Math.round(p.shieldRegen||0)
+ }
  p.escorts??=[];p.vx??=0;p.vy??=0;p.cycle??=0
  if(p.ascension!=null)recordAscension(p.ascension)
  p.reach??=0;p.area??=0;p.hullRegen??=0;p.shieldRegen??=0
@@ -464,7 +512,7 @@ function restore(s){
  boss=foes[s.boss]||null;logbook=archive()
  if(boss&&!boss.maxHp){
   // Preserve health percentage in saves made before the three-phase encounters.
-  const prior=[760,1550,2400,3650,5100,7000][stage]
+  const prior=[760,1550,2400,3650,5100,7000][gateStyle()]
   boss.maxHp=sectors[stage][3]
   boss.hp=boss.hp/prior*boss.maxHp
   boss.specialTimer=3.2;boss.marks=[]
@@ -478,7 +526,7 @@ function slots(from,mode='Load',message=''){
  try{for(let i=0;i<3;i++){
   try{
    const s=readRecord('pilgrims-path-slot-'+i)
-   if(s&&(![1,2,3].includes(s.version)||!s.p||!Number.isInteger(s.level)||!Number.isInteger(s.stage)||s.stage<0||s.stage>6||
+   if(s&&(![1,2,3,4].includes(s.version)||!s.p||!Number.isInteger(s.level)||!Number.isInteger(s.stage)||s.stage<0||!Array.isArray(s.route)||![6,12].includes(s.route.length)||s.stage>s.route.length||
     ![s.route,s.discoveries,s.foes,s.shots,s.gems,s.fx,s.ranks,s.cool,s.evolved].every(Array.isArray)))throw Error('Invalid save')
    saved.push(s)
   }catch(err){if(err.name==='SecurityError')throw err
@@ -495,7 +543,7 @@ function slots(from,mode='Load',message=''){
   if(s)overlay('slots','<p>Replace the voyage in slot '+(i+1)+'?</p><button>Replace</button><button>Cancel</button>',[save,()=>slots(from,mode)])
   else save()
  })
- const rows=saved.map((s,i)=>'<button '+(!s&&mode==='Load'?'disabled':'')+'>Slot '+(i+1)+' · '+(s?(sectors[s.stage]?.[0]||'Earth')+(s.p?.cycle?' · NG+'+s.p.cycle:'')+' · Lv '+s.level+' · '+Math.floor(s.t/60)+'m '+Math.floor(s.t%60)+'s':'Empty')+'</button>').join('')
+ const rows=saved.map((s,i)=>'<button '+(!s&&mode==='Load'?'disabled':'')+'>Slot '+(i+1)+' · '+(s?((s.route.length===6?originalSectors:campaign)[s.stage]?.[0]||'Earth')+(s.p?.cycle?' · NG+'+s.p.cycle:'')+' · Lv '+s.level+' · '+Math.floor(s.t/60)+'m '+Math.floor(s.t%60)+'s':'Empty')+'</button>').join('')
  overlay('slots','<small>'+mode+' voyage</small><p>'+(message||'Stored in this browser on this device.')+'</p>'+rows+'<button>Back</button>',[...actions,back])
 }
 function home(){
@@ -504,7 +552,7 @@ function home(){
  overlay('cover','<small>✦ &nbsp; Prester John &nbsp; ✦</small><h1>Pilgrim’s Path</h1><p>Break the blockade of Earth.<br>Bring the living arks of the Indies home.</p><button>Begin Voyage &nbsp; ›</button><nav><button>Shipyard · '+fleet.crowns+' ♛</button><button>Load</button><button>Royal Arsenal</button></nav><footer>'+(touchMode?'Left stick to fly · Hold arrows to turn · Tap Strafe to lock heading':'WASD or drag to fly · Space to brake · P to pause')+'</footer>',[start,()=>shipyard(),()=>slots('cover'),()=>arsenal('cover')])
 }
 function paused(){
- overlay('pause','<small>Sancta Maria · '+(p.cycle?cycleName(p.cycle)+' · ':'')+countText(warrants,'warrant')+' · '+(p.order>=0?orders[p.order][0]+(p.order===1?' · '+countText(p.escorts.length,'escort'):''):'No standing order')+'</small><h1>Voyage Paused</h1><p>Fly north between the debris belts. Follow gold beacons out and back.<br>'+(touchMode?'Tap Strafe to lock heading · Hold arrows to turn · Hold Brake to stop':'Shift to strafe · Q / E to turn · Space to brake')+'<br>Pending · '+countText(potential(),'crown')+' &nbsp; · &nbsp; Voyage '+logbook.runs+' · Log entries '+logbook.found.length+'/6 · Best approach '+Math.min(100,Math.floor(logbook.best*100/finish))+'%</p><div class="stats">'+systemReport()+'</div><button>Resume</button><nav><button>Save</button><button>Load</button><button>Royal Arsenal</button><button>Title Screen</button></nav>',[resume,()=>slots('pause','Save'),()=>slots('pause'),()=>arsenal('pause'),()=>overlay('slots','<p>Leave this voyage? Unsaved progress will be lost.</p><button>Title Screen</button><button>Cancel</button>',[home,paused])])
+ overlay('pause','<small>Sancta Maria · '+(p.cycle?cycleName(p.cycle)+' · ':'')+countText(warrants,'warrant')+' · '+(p.order>=0?orders[p.order][0]+(p.order===1?' · '+countText(p.escorts.length,'escort'):''):'No standing order')+'</small><h1>Voyage Paused</h1><p>Fly north between the debris belts. Follow gold beacons out and back.<br>'+(touchMode?'Tap Strafe to lock heading · Hold arrows to turn · Hold Brake to stop':'Shift to strafe · Q / E to turn · Space to brake')+'<br>Pending · '+countText(potential(),'crown')+' &nbsp; · &nbsp; Voyage '+logbook.runs+' · Log entries '+logbook.found.length+'/'+campaign.length+' · Best approach '+Math.min(100,Math.floor(logbook.best*100/finish))+'%</p><div class="stats">'+systemReport()+'</div><button>Resume</button><nav><button>Save</button><button>Load</button><button>Royal Arsenal</button><button>Title Screen</button></nav>',[resume,()=>slots('pause','Save'),()=>slots('pause'),()=>arsenal('pause'),()=>overlay('slots','<p>Leave this voyage? Unsaved progress will be lost.</p><button>Title Screen</button><button>Cancel</button>',[home,paused])])
 }
 function pause(){
  if(state==='yard')home()
@@ -515,6 +563,7 @@ function pause(){
 }
 function announce(s){notice=s;until=t+4}
 function start(){
+ setCourse(false)
  p={x:480,y:270,vx:0,vy:0,ifr:0,bank:0,orbit:0,cycle:0,escorts:[]}
  for(const [,key,base] of systems)p[key]=base
  p.hp=p.maxHull;p.shield=p.maxShield
@@ -742,7 +791,7 @@ function flyBy(e,victim,velocity,dt){
  const nx=dx/d,ny=dy/d
  const vx=victim===p?velocity.x:0,vy=victim===p?velocity.y:0
  e.passTime+=dt
- if(p.clearing&&dist(e,p)>550){
+ if((p.clearing||e.captain!=null)&&dist(e,p)>550){
   e.a=angle(e,p)
   Object.assign(e,polar(e,e.a,dt*440))
   e.committed=false;e.passTime=0
@@ -762,7 +811,7 @@ function flyBy(e,victim,velocity,dt){
   return
  }
  // Patrols leave on a fixed outward course so new waves have space to engage.
- if(!p.clearing&&e.passTime>8+(e.range%7)*.48){
+ if(e.captain==null&&!p.clearing&&e.passTime>8+(e.range%7)*.48){
   e.exitAngle??=Math.atan2(dy,dx)+e.spin*.52
   e.a=e.exitAngle
   Object.assign(e,polar(e,e.a,dt*365))
@@ -771,7 +820,7 @@ function flyBy(e,victim,velocity,dt){
  // Blend the target's motion with inward/outward thrust and lateral thrust.
  // A speed cap lets the player shake a formation by turning hard.
  const radial=clamp((e.range-d)*2.35,-209,235)
- const orbit=e.spin*[174,150,128][k]*clamp(1.25-d/1200,.63,1)
+ const orbit=e.spin*(e.captain!=null?[220,89,128,78,252,155][e.captain]:[174,150,128][k])*clamp(1.25-d/1200,.63,1)
  let x=vx+nx*radial-ny*orbit,y=vy+ny*radial+nx*orbit
  for(const ally of foes){
   if(ally===e||ally.faction!==e.faction||ally.hp<=0)continue
@@ -803,6 +852,60 @@ function flyBy(e,victim,velocity,dt){
  e.a=angle(e,victim)
 }
 // Slots are expressed across and behind the leading ship.
+// Each faction alternates its two captains. One may pursue the flagship at a time.
+const captains=[
+ ['Ash Reaver',205,1.95,'Dodge the closing jaws'],
+ ['Cinder Abbot',385,2.4,'Slip between the spirals'],
+ ['Axis Warden',310,2.1,'Watch the rotating cross'],
+ ['Prism Engine',420,2.55,'Change course after the first volley'],
+ ['Saffron Falcon',255,1.85,'Evade the lance run'],
+ ['Pearl Corsair',356,2.25,'Cut across the crescent fans']
+]
+function musterCaptain(){
+ p.captainAt??=t+24+rand()*6
+ if(t<p.captainAt||boss||p.clearing||stage>=sectors.length||t-entered<8||gate()-(270-p.y)<1100||foes.some(e=>e.captain!=null))return
+ const k=sectors[stage][2]
+ p.musters??=[0,0,0]
+ const id=k*2+(p.musters[k]++%2),[name,range,,hint]=captains[id]
+ const e=enemy(k),hp=Math.round((530+stage*345+Math.min(t,1200)*1.6)*(1+5*p.cycle))
+ Object.assign(e,polar(p,-Math.PI/2+(rand()-.5)*1.65,650),{
+  captain:id,hp,maxHp:hp,r:32,spin:id%2?1:-1,range,passTime:0,
+  formation:0,timer:1.75,salvo:0,special:true
+ })
+ p.captainAt=t+44+rand()*14
+ announce(name.toUpperCase()+'   ·   '+hint)
+}
+function commandVolley(e,a,aim,launch){
+ const id=e.captain,n=e.salvo++,damage=12+stage
+ e.timer=captains[id][2]
+ const spread=(dir,count,gap,speed)=>{
+  for(let j=0;j<count;j++)launch(dir+(j-(count-1)/2)*gap,speed,damage)
+ }
+ switch(id){
+  case 0:
+   for(const side of [-1,1])spread(a+side*.34,3,.16,235)
+   e.spin*=-1;e.range=n%2?205:105
+   break
+  case 1:
+   spread(n*.42,11,Math.PI*2/11,128)
+   spread(n*.42+.28,11,Math.PI*2/11,178)
+   break
+  case 2:
+   for(let i=0;i<4;i++)spread(a+i*Math.PI/2+n*.34,3,.15,212)
+   break
+  case 3:
+   spread(a,5,.24,150);spread(aim,3,.14,287)
+   e.spin*=-1
+   break
+  case 4:
+   for(const v of [200,275,350])spread(a+(n%2?1:-1)*(v-275)*.002,2,.11,v)
+   e.spin*=-1
+   break
+  case 5:
+   for(let j=-4;j<=4;j++)launch(a+j*.18,242-Math.abs(j)*24,damage)
+   spread(a,3,.28,135)
+ }
+}
 function sendWave(){
  const k=phase<3?phase:[0,1,2,0,2,1,0,1,2,0][mixedWave++%10]
  const special=p.cycle>0||t-entered>=10 && (!specialistSeen||wave%2===0)
@@ -1068,7 +1171,7 @@ function paintRelic(g,inFlight=false){
  label(name,g.x,g.y-44,20,color)
 }
 function relicHUD(){
- let y=103
+ let y=boss&&270+(boss.y-p.y)*zoom<147?174:103
  for(const key of ['haste','might','volley','emp']){
   if(!active(key))continue
   const [name,color]=relics[key],left=p.buffs[key]-t
@@ -1212,7 +1315,7 @@ function fire(dt){
 }
 function chooseTarget(e){
  // The fortress guards the corridor. Mobile units attack the closest threat.
- if(phase<3||e.type===3)return p
+ if(phase<3||e.type===3||(e.captain!=null&&dist(e,p)>480))return p
  let best=p,range=dist(e,p)
  for(const other of foes){
   if(other.faction===e.faction||other.hp<=0)continue
@@ -1246,7 +1349,7 @@ function helm(dt){
  const nextX=p.x+p.vx*dt+dx*fraction*span
  const nextY=p.y+p.vy*dt+dy*fraction*span
  p.x=clamp(nextX,-7300,8260)
- p.y=clamp(nextY,270-(stage<6?gate()-46:finish+120),570)
+ p.y=clamp(nextY,270-(stage<sectors.length?gate()-46:finish+120),570)
  p.vx=p.x===nextX?p.vx+dx*fraction:0
  p.vy=p.y===nextY?p.vy+dy*fraction:0
  const turn=Number(keys.has('e')||flightKeys.has('right'))-Number(keys.has('q')||flightKeys.has('left'))
@@ -1274,10 +1377,11 @@ function tick(dt){
  navigation(dt)
  if(state!=='play')return
  if(p.order===1)flyFleet(dt)
+ if(!boss)musterCaptain()
  advanceRecall()
  collectRelics()
  const keepRange=ranks[1]?Math.max(1250,weaponRange(1)+50):1250
- if(!p.clearing&&(!boss||boss.hp>0))foes=foes.filter(e=>e===boss||e.frozenUntil>t||dist(e,p)<keepRange)
+ if(!p.clearing&&(!boss||boss.hp>0))foes=foes.filter(e=>e===boss||e.captain!=null||e.frozenUntil>t||dist(e,p)<keepRange)
  if(t>=6&&t-dt<6)announce(briefings[0])
  fire(dt)
  flyGuards(dt)
@@ -1308,9 +1412,10 @@ function tick(dt){
   if(!stunned&&!e.ram&&e.exitAngle===undefined&&(e.timer-=dt*(1+Math.min(1.5,.45*p.cycle)))<=0&&(k===3||d<600)){
    e.timer=e.special?[2.4,3.6,2.6][k]:[3.3,2.7,3.4,.95][k]
    const aim=k===1&&victim===p?angle(e,{x:p.x+velocity.x*.85,y:p.y+velocity.y*.85}):a
-   const launch=(dir,v,damage)=>shoot(e,dir,v*(1+Math.min(.75,.22*p.cycle)),damage,red,5,{bad:true,faction:e.faction})
-   hostileSound(k===3?globalThis.PilgrimFX?.bosses[stage]:e.special?['spit','repeater','lancer'][k]:['bolt','drone','cruiser'][k],e)
+   const launch=(dir,v,damage)=>shoot(e,dir,v*(1+Math.min(.75,.22*p.cycle)),damage,red,5,{bad:true,faction:e.faction,curl:k===0&&e.special?(dir<a?-.16:.16):0,ordnance:k===3?2:e.special?1:0})
+   hostileSound(k===3?globalThis.PilgrimFX?.bosses[gateStyle()]:e.special?['spit','repeater','lancer'][k]:['bolt','drone','cruiser'][k],e)
    if(k===3)barrage(e,a,launch)
+   else if(e.captain!=null)commandVolley(e,a,aim,launch)
    else if(e.special){
     if(k===0){launch(a-.12,165,10);launch(a+.12,165,10)}
     if(k===1)for(let n=0;n<10;n++)launch(a+n*Math.PI/5,130,9)
@@ -1352,6 +1457,11 @@ function tick(dt){
    if(s.trail.length>(s.ascended?16:9))s.trail.shift()
   }
   if(s.seek)steerRocket(s,step)
+  // Cinders curl apart, machine bursts ramp up, and lances fly straight.
+  if(s.bad&&s.ordnance===1&&s.life>4){
+   if(s.faction===0)s.a+=(s.curl||0)*step
+   if(s.faction===1)s.v+=55*step
+  }
   const startX=s.x,startY=s.y
   Object.assign(s,polar(s,s.a,s.v*step))
   if(s.bad){
@@ -1398,6 +1508,10 @@ function tick(dt){
   if(!e.rivalKill)kills++
   effect(e,e.r*2,colors[e.type])
   gems.push({x:e.x,y:e.y})
+  if(e.captain!=null){
+   for(let j=0;j<8;j++)gems.push(polar(e,j*Math.PI/4,34))
+   effect(e,110,gold,.55,{blast:true})
+  }
   if(!boss||boss.hp>0)dropRelic(e)
   return false
  })
@@ -1416,7 +1530,7 @@ function tick(dt){
  if(p.clearing){
   if(!foes.length)breach()
  }else if(stage<sectors.length&&(spawn-=dt)<=0&&foes.length<120)sendWave()
- if(stage===6&&dist(p,{x:480,y:270-finish})<95)return end(true)
+ if(stage===sectors.length&&dist(p,{x:480,y:270-finish})<95)return end(true)
  if(!p.recall&&xp>=needed())upgrade()
 }
 // Low-resolution hulls and heraldry
@@ -1479,10 +1593,32 @@ const bossPlates=[
  '44','11..44','55..11...44','11..33...11','55..33...33','11..11...33','44..44...11','34.4334.4334','23.3223.3223','13.3113.3773','23.3223.3223.44','3444334443344334','4111111111111224','1321432143211554','2351122122111224','3565123113111114','2351122122111224','1321432143211554','4111111111111224','3444334443344334','23.3223.3223.44','13.3773.3773','23.3223.3223','34.4334.4334','44..11...11','11..55...55','55..55...55','55...5....5','.5']]
 ]
 function flagship(e){
- const [inks,rows]=bossPlates[stage],palette=['',...inks.split(' ').map(hex=>'#'+hex)]
+ const [inks,rows]=bossPlates[gateStyle()],palette=['',...inks.split(' ').map(hex=>'#'+hex)]
  const phase=bossPhase(e),pulse=Math.sin(t*(4+phase*2))
  palette[7]=phase===1?palette[2]:pulse>0?'#ff5834':palette[4]
  if(pulse>.8)palette[5]=palette[6]
+ // Gatekeepers carry expanding flank batteries and a revolving phase indicator.
+ const k=sectors[stage][2],ink=livery[k],late=stage>=5&&sectors===campaign
+ const mounts=late?2+stage%3:2
+ for(const side of [-1,1]){
+  for(let j=0;j<mounts;j++){
+   const x=side*(e.r-7+j*3),y=(j-(mounts-1)/2)*16
+   box(x-7,y-8,14,17,ink[2]);box(x-5,y-8,10,14,ink[4])
+   box(x-3,y-11,6,12,ink[1]);box(x-2,y-12,4,5,e.timer<.35?ivory:ink[7])
+  }
+ }
+ for(let j=0;j<phase+2;j++){
+  const q=polar({x:0,y:0},t*.74+j*2*Math.PI/(phase+2),e.r+15)
+  box(q.x-3,q.y-3,6,6,ink[4]);box(q.x-1,q.y-1,2,2,ivory)
+ }
+ if(late){
+  palette[3]=ink[3];palette[4]=ink[4]
+  const span=stage===10?46:stage===8?32:stage===5?23:38
+  for(const side of [-1,1]){
+   c.save();c.translate(side*span,stage%2?24:-24);c.rotate(side*.44)
+   c.drawImage(patrolArt[7+2*k+stage%2],-24,-24,48,48);c.restore()
+  }
+ }
  const pixel=2*e.r/25
  c.scale(pixel,pixel)
  c.translate(-.5,-rows.length/2)
@@ -1497,6 +1633,92 @@ function flagship(e){
   }
  }
 }
+// Pixel plates run from the spine outwards. Mirror once, then blit in combat.
+const livery=[
+ ['','#300f29','#8c1839','#e43539','#ff8751','#ffd995','#fff6d8','#ff394b'],
+ ['','#191433','#453472','#8465ca','#d0aaff','#77efff','#fffbff','#f56bff'],
+ ['','#071e35','#0e464b','#13a793','#f0ad42','#ffeb91','#fffcea','#69ffce']
+]
+const patrolArt=[
+ // Infernal Host: pinions, forked spitter and ivory-tusked ram.
+ ['......5','.....43','5...432','42.4321','6343321','754212','4321.2','321..1','2'],
+ ['.....6','....54','4...43','32.532','421432','6343321','7532421','4321343','321..23','12....1','1'],
+ ['..6','..6','..5','4.5','345','6332','75432','432132','321..2','21'],
+ // Machine Colonies: faceted dart and hollow relay.
+ ['6','54','433','3253','41324','634324','5732','321.3','2..5','5'],
+ ['445','32144','1..235','....32','....143','63..175','57..143','....32','1..235','32144','445'],
+ // Caliphate: crescent wings with enamel shields and a long gilded prow.
+ ['4.....5','54....4','43...43','72...43','63..532','7344321','4233324','342244','21.32','...7'],
+ ['6','5','4','54','43','732..4','634.43','734442','432334','342123','21..32','7....7'],
+ // Captains: split horns, mitre, cruciform, crystal spindle, swept sails, pearl diadem.
+ ['.....6','....64','..6.53','..5.43.4','4.414323','32443232','63423221','7543321','54321232','4321..43','321....5','21','1'],
+ ['6','54...5','43..43','542.43','432532.4','32124332','6521342','764421','5432321','321.432','21...42','4.....5','5'],
+ ['565','434','232','171..54','434..32','32344323','64113536','57432324','64113536','32344323','434..32','171..54','232','434','565'],
+ ['6','54','434','3234..5','24134.4','31.1343','62..154','572..33','62..154','31.1343','24134.4','3234..5','434','54','6'],
+ ['6','5','4..5','54.4','4343','7342..4','6343.43','7344432','4233321','34224433','232..343','21....42','7......5'],
+ ['4......6','54....54','43....43','73.5.432','63444332','74231424','43163443','3247723','4326342','342113','23444','21.32','7..7']
+].map((rows,id)=>{
+ const faction=id<3?0:id<5?1:id<7?2:Math.floor((id-7)/2)
+ const tile=document.createElement('canvas')
+ tile.width=tile.height=17
+ const ctx=tile.getContext('2d')
+ rows.forEach((row,y)=>[...row].forEach((ink,x)=>{
+  if(ink==='.')return
+  ctx.fillStyle=livery[faction][ink]
+  for(const sign of [-1,1])ctx.fillRect(8+sign*x,y+Math.floor((17-rows.length)/2),1,1)
+ }))
+ return tile
+})
+function paintPatrol(e){
+ const k=e.type,elite=e.captain!=null
+ const id=elite?7+e.captain:e.ram?2:[0,3,5][k]+Number(!!e.special)
+ const r=e.r,ink=livery[k],w=r*(elite?2.54:3.32)
+ const jet=r*(.42+.12*Math.sin(29*t+e.x))
+ box(-r*.16,r*.44,r*.32,jet+r*.23,ink[3])
+ box(-r*.08,r*.44,r*.16,jet,ink[5])
+ c.drawImage(patrolArt[id],-w/2,-w/2,w,w)
+ if(elite||e.special&&k===1){
+  for(const side of [-1,1]){
+   const tip=polar({x:0,y:0},t*2.5+(side<0?Math.PI:0),r*1.13)
+   box(tip.x-3,tip.y-3,6,6,ink[4]);box(tip.x-1,tip.y-1,2,2,ivory)
+  }
+ }
+ if(!e.ram&&e.timer<.45)ring({x:0,y:-r*.63},r*.18,ivory,true)
+}
+function paintEnemyShot(s){
+ const kind=s.ordnance||0,k=s.faction||0
+ c.save();c.translate(s.x,s.y);c.rotate(s.a)
+ const size=kind===2?1.23:kind===1?1.1:1
+ c.scale(size,size)
+ const pulse=Math.sin(t*24+s.life*4)
+ if(k===0){
+  if(kind===1){
+   for(const side of [-1,1])line({x:-18,y:side*11},{x:5,y:0},'#f83226',5)
+  }
+  // Cinders with a forked tail and a white-hot center.
+  for(const side of [-1,1])box(-15-side*3*pulse,side*4-2,14,4,'#ff4222')
+  box(-21+3*pulse,-2,18,4,'#ff8038')
+  ring({x:0,y:0},9,'#650d27',true);ring({x:0,y:0},7,'#ff4226',true)
+  box(-5,-4,8,8,'#ffb326');box(-2,-2,6,4,ivory)
+ }else if(k===1){
+  // Open square packets stay distinct from the green XP diamonds.
+  box(-17,-2,4,4,'#ff59bd');box(-11,-2,4,4,ivory)
+  box(-7,-7,14,14,'#320b46')
+  c.strokeStyle='#ff50c1';c.lineWidth=3;c.strokeRect(-7,-7,14,14)
+  box(-3,-3,6,6,'#fff2fe')
+  if(kind)box(10,-5,3,10,'#ff76db')
+ }else{
+  // Twin orange contrails and a bright spearhead.
+  const length=kind===1?29:16
+  for(const sign of [-1,1])line({x:-length,y:sign*5},{x:8,y:0},'#ff652f',4)
+  line({x:-10,y:0},{x:8,y:0},'#ffed92',4)
+  for(const sign of [-1,1])line({x:-3,y:sign*7},{x:8,y:0},'#ffab29',3)
+ }
+ if(kind===2){
+  for(const sign of [-1,1])box(-4,sign*11-1,8,2,'#ff6269')
+ }
+ c.restore()
+}
 function hostile(e){
  if(e.stun>0){
   const center={x:e.x,y:e.y-e.r-6}
@@ -1507,27 +1729,13 @@ function hostile(e){
  }
  c.save();c.translate(e.x,e.y);c.rotate(e.a+Math.PI/2)
  if(e.type===3){flagship(e);c.restore();return}
- const k=e.type,col=colors[k]
- c.scale(e.r/10,e.r/10)
- for(const side of [-1,1]){
-  c.save();c.scale(side,1)
-  const shape=e.special?[
-   [[0,-9],[4,-4],[10,-12],[8,1],[12,6],[5,4],[0,10]],
-   [[0,-10],[7,-7],[10,0],[7,7],[0,10],[0,6],[5,3],[5,-3],[0,-6]],
-   [[0,-14],[3,-4],[8,2],[8,9],[4,6],[0,8]]
-  ][k]:[
-   [[0,-6],[3,-2],[11,-8],[8,3],[6,0],[3,6],[0,3]],
-   [[0,-10],[8,0],[3,7],[3,1],[0,4]],
-   [[0,-10],[2,2],[6,4],[10,-6],[9,6],[4,9],[0,6]]
-  ][k]
-  c.beginPath();for(const [x,y] of shape)c.lineTo(x,y)
-  c.fillStyle=['#af192c','#302450','#075249','#461938'][k];c.fill()
-  c.lineWidth=1;c.strokeStyle=k===2?gold:col;c.stroke()
-  if(e.ram)line({x:1,y:-3},{x:2,y:-13},ivory,1.7)
-  if(e.special)box(3,-2,2,5,gold)
-  c.restore()
+ paintPatrol(e);c.restore()
+ if(e.captain!=null){
+  const y=e.y-e.r-17
+  label(captains[e.captain][0].toUpperCase(),e.x,y-8,17,ivory)
+  box(e.x-54,y-2,108,11,'#120d24')
+  box(e.x-52,y,104*healthFraction(e),7,colors[e.type])
  }
- box(-2,-2,4,4,col);box(-1,-1,2,2,'white');c.restore()
 }
 const stars=Array.from({length:430},()=>[rand()*960,rand()*540,rand()])
 const earth=document.createElement('canvas')
@@ -1571,7 +1779,7 @@ function drawDebris(q){
 }
 function corridor(){
  nearbyDebris(halfViewX+50,halfViewY+50,drawDebris)
- if(stage<6){
+ if(stage<sectors.length){
   const returning=discoveries.includes(stage),dir=route[stage].side*(returning?-1:1)
   for(let n=2;n<33;n++){
    const q=branch(stage,n/33)
@@ -1585,7 +1793,7 @@ function corridor(){
   if(!returning&&Math.abs(mouth.y-p.y)<295&&Math.abs(mouth.x-p.x)<400)
    label((dir<0?'←  ':'')+'DISTANT SIGNAL'+(dir>0?'  →':''),mouth.x,mouth.y-26,17)
  }
- if(stage===6){
+ if(stage===sectors.length){
   const q={x:480,y:270-finish}
   ring(q,95,gold);ring(q,80,blue);label('EARTH',480,q.y,22)
   return
@@ -1622,57 +1830,109 @@ function paintFleet(){
  }
  for(const e of p.escorts)paintEscort(e)
 }
+// Cache the gilded chart. Moving contacts and the heading needle are live.
+let chartCache
+function chartPoint(x,v){
+ const base=stage<sectors.length?stage*leg:finish-leg
+ return {x:clamp(102+(x-480)*.011,20,184),y:clamp(191-(v-base)*101/leg,86,194)}
+}
+function paintChart(){
+ const tile=document.createElement('canvas')
+ tile.width=188;tile.height=172
+ const g=tile.getContext('2d')
+ g.translate(-8,-52)
+ g.fillStyle='#050b1b';g.fillRect(9,53,186,170)
+ function path(points,color,width=1){
+  g.beginPath()
+  for(const q of points)g.lineTo(q.x,q.y)
+  g.strokeStyle=color;g.lineWidth=width;g.stroke()
+ }
+ g.strokeStyle='#8a6332';g.strokeRect(10.5,54.5,183,167)
+ g.strokeStyle='#433522';g.strokeRect(13.5,57.5,177,161)
+ g.fillStyle='#10213a'
+ for(let x=22;x<190;x+=16)g.fillRect(x,81,1,118)
+ for(let y=87;y<200;y+=16)g.fillRect(16,y,172,1)
+ for(const x of [12,192])for(const y of [56,220]){
+  g.fillStyle='#ffc975';g.fillRect(x-3,y-1,7,3);g.fillRect(x-1,y-3,3,7)
+ }
+ for(const y of [79,200]){
+  g.fillStyle='#866031';g.fillRect(16,y,172,1)
+ }
+ const end=stage===sectors.length,base=end?finish-leg:stage*leg
+ const rose={x:end||route[stage].side===1?43:161,y:112}
+ for(let i=0;i<8;i++){
+  const a=i*Math.PI/4
+  path([polar(rose,a-.36,5),polar(rose,a,i%2?10:17),polar(rose,a+.36,5)],'#74613f')
+ }
+ g.beginPath();g.arc(rose.x,rose.y,13,0,Math.PI*2);g.strokeStyle='#625136';g.stroke()
+ const road=[]
+ for(let j=0;j<=96;j++){
+  const v=base+leg*j/96,L=lanes(v),q=chartPoint(L.x,v)
+  road.push(q)
+  g.fillStyle='#233a51';g.fillRect(q.x-L.width*.011,q.y-1,L.width*.022,2)
+ }
+ path(road,'#628599',1.6)
+ if(!end){
+  const spur=Array.from({length:73},(_,j)=>{const q=branch(stage,j/72);return chartPoint(q.x,270-q.y)})
+  g.lineJoin='round'
+  path(spur,'#34293b',9);path(spur,'#a57941',5);path(spur,'#4d392a',3)
+ }
+ return {tile,route,stage}
+}
 function radar(){
- const d=270-p.y,goal=stage<6?gate():finish
- const title=stage<6?sectors[stage][0]:'Earth orbit'
- box(10,54,171,144,'#030a19e8')
- label(title.toUpperCase(),95,71,12)
- const base=stage<6?stage*leg:finish-leg
- const scale=.0104
- const plot=(x,v)=>({x:clamp(95+(x-480)*scale,16,174),y:clamp(168-(v-base)*scale,80,172)})
- let prev=null
- for(let v=base;v<=goal;v+=80){
-  const L=lanes(v),now=plot(L.x,v)
-  if(prev)line(prev,now,'#34313d',L.width*2*scale)
-  prev=now
- }
- if(stage<6){
-  const found=discoveries.includes(stage)
-  let last=null
-  for(let n=0;n<=60;n++){
-   const q=branch(stage,n/60),dot=plot(q.x,270-q.y)
-   if(last)line(last,dot,found?'#76634c':'#996b33',8)
-   last=dot
-  }
-  ring(last,4,found?'#8d897e':gold,true)
- }
+ const d=270-p.y,end=stage===sectors.length,goal=end?finish:gate()
+ const title=end?'Earth Orbit':sectors[stage][0]
+ const plot=chartPoint
+ if(chartCache?.route!==route||chartCache.stage!==stage)chartCache=paintChart()
+ c.drawImage(chartCache.tile,8,52)
+ label(title.toUpperCase(),102,73,12,gold)
  const gy=plot(480,goal).y
- box(81,gy,28,3,stage===6?gold:red)
+ if(end){ring({x:102,y:gy},6,blue,true);ring({x:102,y:gy},9,gold)}
+ else{
+  const q=site(stage),mark=plot(q.x,270-q.y),found=discoveries.includes(stage)
+  label(found?'✓':'✦',mark.x,mark.y+5,17,found?'#c7b290':gold)
+  const ink=p.clearing?amber:red
+  box(90,gy,24,2,ink)
+  for(const x of [89,113])box(x,gy-4,3,9,ink)
+ }
+ for(const e of foes){
+  const mark=plot(e.x,270-e.y)
+  if(e===boss||e.captain!=null){
+   const ship=plot(p.x,d)
+   // A sector covers several screens. Offset close contacts along their bearing.
+   const q=dist(ship,mark)<16?polar(ship,angle(p,e),16):mark
+   label('♛',clamp(q.x,24,180),clamp(q.y,91,190)+5,16,'#ff715b')
+  }
+  else if(dist(p,e)>420)box(mark.x-1,mark.y-1,2,2,'#fa7656')
+ }
  for(const g of p.loot){
   const q=plot(g.x,270-g.y)
   ring(q,4,'#17122a',true);ring(q,3,relics[g.kind][1],true)
  }
  if(p.order===1){
   const q=distress()
-  box(10,199,171,26,'#030a19e8')
+  box(10,224,184,23,'#030a19e8')
   if(q){
    const mark=plot(q.x,270-q.y)
    box(mark.x-5,mark.y-1.5,10,3,rescueColor);box(mark.x-1.5,mark.y-5,3,10,rescueColor)
    const arrow=['→','↘','↓','↙','←','↖','↑','↗'][(Math.round(angle(p,q)*4/Math.PI)+8)%8]
-   label('✚  RESCUE  '+arrow+'  '+Math.ceil(dist(p,q)),95,217,13,rescueColor)
-  }else label('ESCORTS READY  '+p.escorts.filter(e=>e.ready<=t).length+' / '+p.escorts.length,95,217,12,rescueColor)
+   label('✚  RESCUE  '+arrow+'  '+Math.ceil(dist(p,q)),102,240,13,rescueColor)
+  }else label('ESCORTS READY  '+p.escorts.filter(e=>e.ready<=t).length+' / '+p.escorts.length,102,240,12,rescueColor)
  }
  const dot=plot(p.x,d)
- ring(dot,4,'#11121f',true);ring(dot,3,'white',true)
- const onBranch=stage<6&&branchFraction(stage,p.x)>.18&&clearance(p)>-450
- const goalText=onBranch?(discoveries.includes(stage)?'RETURN TO PASSAGE':'SIGNAL  '+Math.ceil(dist(p,site(stage)))):'↑  '+Math.max(0,Math.ceil(goal-d))+'   ·   '+Math.min(stage+1,6)+'/6'
- label(goalText,95,190,12,onBranch?gold:blue)
+ ring(dot,7,'#071525',true)
+ c.save();c.translate(dot.x,dot.y);c.rotate(p.bank)
+ c.beginPath();c.moveTo(0,-7);c.lineTo(5,6);c.lineTo(0,3);c.lineTo(-5,6);c.fillStyle=ivory;c.fill()
+ c.restore()
+ const onBranch=stage<sectors.length&&branchFraction(stage,p.x)>.18&&clearance(p)>-450
+ const goalText=onBranch?(discoveries.includes(stage)?'Return to Passage':'Signal  '+Math.ceil(dist(p,site(stage)))):(end?'Earth':'Gate '+(stage+1)+' / '+sectors.length)+'   ·   ↑ '+Math.max(0,Math.ceil(goal-d))
+ label(goalText,102,215,12,onBranch?gold:blue)
  box(768,54,180,43,'#030a19e8')
  label('EARTH   '+clamp(Math.floor(d*100/finish),0,100)+'%',858,71,13)
  label(p.clearing?'Reinforcements cut off':stage===sectors.length?'Passage clear':'Hostile density  ×'+pressure().toFixed(1),858,89,12,'#ff947d')
  if(!inside){
   const center={x:lanes(d).x,y:p.y}
-  const spur=stage<6?branch(stage,branchFraction(stage,p.x)):center
+  const spur=stage<sectors.length?branch(stage,branchFraction(stage,p.x)):center
   const safe=dist(p,center)-lanes(d).width<dist(p,spur)-550?center:spur
   const arrows=['→','↘','↓','↙','←','↖','↑','↗']
   label('DEBRIS FIELD   ·   OPEN SPACE '+arrows[(Math.round(angle(p,safe)*4/Math.PI)+8)%8],480,112,16,'#ffad72')
@@ -1945,6 +2205,14 @@ function bossMeter(e,x,y,w,h){
  for(let i=1;i<=2;i++)box(x+w*i/3-1,y-1,2,h+2,ivory)
 }
 function bossBanner(e){
+ // Keep the gatekeeper visible as it enters from the north.
+ if(270+(e.y-p.y)*zoom<147){
+  box(750,101,198,68,'#05091df5')
+  label(sectors[stage][1].toUpperCase(),849,120,13,gold)
+  bossMeter(e,760,129,178,10)
+  label('PHASE '+bossPhase(e)+'  ·  '+Math.ceil(e.hp)+' HP',849,157,12,ivory)
+  return
+ }
  box(212,49,536,45,'#05091df5')
  label(sectors[stage][1].toUpperCase(),224,67,14,gold,'left')
  label('PHASE '+bossPhase(e)+' / 3',480,67,12,ivory)
@@ -1988,11 +2256,7 @@ function draw(){
  if(p.ifr<0||Math.floor(t*12)%2)ship(p,4.5)
  if(boss)bossMeter(boss,boss.x-62,boss.y-boss.r-29,124,8)
  // Draw incoming fire above friendly ships and effects.
- for(const s of shots)if(s.bad&&visibleAt(s,25)){
-  line(s,polar(s,s.a,-15),'#ff30158c',5)
-  ring(s,9,'#390715',true);ring(s,7.5,'#ff3021',true)
-  ring(s,3,'#fff1ad',true)
- }
+ for(const s of shots)if(s.bad&&visibleAt(s,34))paintEnemyShot(s)
  c.restore()
  box(0,0,960,44,'#05091df2');box(0,43,960,1,'#967441')
  label(p.cycle?'✦  NG+'+p.cycle+'  ·  MARIA':'✦  SANCTA MARIA',15,26,16,gold,'left')
@@ -2033,10 +2297,10 @@ function scoreState(){
  if(state==='end')return [endingCue,endingCue===7?.62:.04,false]
  if(state==='cover'||state==='yard'||!p||(['slots','arsenal','gallery','codex'].includes(state)&&returnMode==='cover'))return [0,.36,false]
  const duck=!['play','draft','story'].includes(state)
- if(boss)return [11+stage,Math.min(1,.56+.13*(bossPhase(boss)-1)+foes.length/65),duck]
- if(stage===6)return [1,.24,duck]
+ if(boss)return [11+gateStyle(),Math.min(1,.56+.13*(bossPhase(boss)-1)+foes.length/65),duck]
+ if(stage===sectors.length)return [1,.24,duck]
  const exploring=branchFraction(stage,p.x)>.22&&Math.abs(site(stage).y-p.y)<1900
- const cue=exploring||state==='story'?1:[2,3,4,8,9,10][stage]
+ const cue=exploring||state==='story'?1:[2,3,4,8,9,10][gateStyle()]
  let density=0
  for(const e of foes)density+=clamp((860-dist(p,e))/450,0,1)
  return [cue,clamp(density/22,0,1),duck]
