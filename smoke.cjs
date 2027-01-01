@@ -7,7 +7,7 @@ const ctx = new Proxy({}, {get:()=>()=>{}})
 const el = {getContext:()=>ctx,querySelectorAll:()=>buttons}
 const env = {assert, buttons, document:{querySelector:()=>el,createElement:()=>el},
   requestAnimationFrame(){},onkeydown:null,onkeyup:null,onblur:null}
-const game = ['ascension.js','armory.js','atmosphere.js','game.js'].map(file=>fs.readFileSync(__dirname+'/'+file,'utf8')).join('\n')
+const game = ['ascension.js','armory.js','atmosphere.js','miracles.js','game.js'].map(file=>fs.readFileSync(__dirname+'/'+file,'utf8')).join('\n')
 vm.runInNewContext(game+`
 assert.equal(state,'cover')
 assert.equal(scoreState()[0],0)
@@ -517,7 +517,7 @@ for(const boosted of [false,true])for(const fps of [20,60,120]){
  ranks.fill(0);ranks[0]=1
  assert.ok(pairingHint(1,true).includes('match · Royal Culverins'))
  assert.ok(pairingHint(1,false).includes('Cathedral Bells'))
- assert.ok(pairingHint(ELMO,true).includes('Synthesis only'))
+ assert.ok(pairingHint(ELMO,true).includes('Royal Longbow'))
  pinned=1;upgrade(true,1,1,()=>1)
  assert.ok(panel.innerHTML.includes('Ascension match · Royal Culverins'))
 }
@@ -702,7 +702,7 @@ for(const fps of [30,60,120]){
  const moving=snapshot(),origin=p.x
  keys.clear()
  for(let i=0;i<fps;i++)helm(1/fps)
- assert.ok(Math.abs(p.x-origin-59.125)<.001)
+ assert.ok(Math.abs(p.x-origin-83.85)<.001)
  restore(JSON.parse(moving))
  resume()
  keys.add(' ')
@@ -1075,7 +1075,7 @@ start()
 assert.deepEqual([p.maxHull,p.maxShield,p.thrust,p.power,p.radius,p.rerolls],[260,110,110,100,334,50])
 assert.ok(systems.every(s=>systemRank(s)===0))
 // Fusion only spends its two parent slots. A third weapon survives.
-for(let id=0;id<6;id++){
+for(let id=0;id<ascensions.length;id++){
  start()
  spawn=99;ranks.fill(0)
  const a=ascensions[id],third=ranks.findIndex((r,i)=>!a.pair.includes(i))
@@ -1107,14 +1107,14 @@ for(let id=0;id<6;id++){
   if(j===28){restore(JSON.parse(snapshot()));resume()}
   assert.equal(p.ascension,id)
   assert.ok(foes.every(e=>Number.isFinite(e.hp)))
-  fired||=[fx.some(f=>f.cross),shots.some(s=>s.divine===HOST),fx.some(f=>f.wings!==undefined),
+  fired||=id>=THUNDERBOLT?p.divine.serial>0:[fx.some(f=>f.cross),shots.some(s=>s.divine===HOST),fx.some(f=>f.wings!==undefined),
     fx.some(f=>f.eruption),fx.some(f=>f.ember),shots.some(s=>s.divine===WALL)][id]
  }
  assert.ok(fired,a.name)
  assert.ok(foes.some(e=>e.hp<1e6))
 }
 codex()
-assert.ok(panel.innerHTML.includes('6 / 6 discovered'))
+assert.ok(panel.innerHTML.includes('15 / 15 discovered'))
 // Victory carries the equipped build and permanent bonuses onto a fresh chart.
 {
  level=35;xp=12;warrants=3;improve(systems[7]);p.hp=41
@@ -1132,7 +1132,7 @@ assert.ok(panel.innerHTML.includes('6 / 6 discovered'))
  assert.equal(p.area,oldArea)
  assert.equal(level,35);assert.equal(xp,12);assert.equal(warrants,3)
  assert.deepEqual(equipped(),loadout)
- assert.equal(p.ascension,WALL)
+ assert.equal(p.ascension,loadout[0]-weapons.length)
  assert.equal(enemy(0).hp,88)
  assert.ok(pressure()>2.5)
  p.y=270-gate()+300;navigation(.01)
@@ -1309,8 +1309,8 @@ for(let k=0;k<3;k++){
  start()
  for(const s of systems)for(let i=0;i<10;i++)improve(s)
  ranks.fill(10);synthesized.fill(true)
- p.shield=0;upgrade(true);assert.equal(p.shield,0)
- upgrade('bonus');assert.equal(p.shield,p.maxShield)
+ p.shield=0;upgrade(true,1,1);assert.equal(p.shield,0)
+ upgrade('bonus',1,1);assert.equal(p.shield,p.maxShield)
  p.hp=p.maxHull=520;p.shield=p.maxShield=220
  for(let i=0;i<3000&&p.hp>0;i++){
   t+=.1;p.ifr-=.1
@@ -1321,5 +1321,90 @@ for(let k=0;k<3;k++){
  }
  assert.ok(p.hp<=0&&p.pursuit.tier===4)
 }
+// Every weapon has three different paths and all fifteen seals are reachable.
+assert.equal(ascensions.length,15)
+for(let i=0;i<weapons.length;i++){
+ const partners=ascensions.filter(a=>a.pair.includes(i)).map(a=>a.pair.find(j=>j!==i))
+ assert.equal(new Set(partners).size,3)
+}
+{
+ function mount(id){
+  start();spawn=999;ranks.fill(0)
+  for(const i of ascensions[id].pair){ranks[i]=10;synthesized[i]=true}
+  installAscension(id)
+ }
+ function mark(x,y,hp=1e5){
+  return Object.assign(enemy(1),{x:p.x+x,y:p.y+y,hp,timer:10,formation:0,spin:1,range:200,passTime:0})
+ }
+ const bolt=(a)=>({...polar(p,a,80),a:a+Math.PI})
+ mount(THUNDERBOLT)
+ mark(0,-105);const fork=mark(110,-150)
+ fire(.02);miracleImpact(shots[0],foes[0])
+ assert.ok(fork.hp<1e5&&fx.some(f=>f.miracle==='fork'))
+ mount(MERCY)
+ assert.ok(!catchMiracle(bolt(Math.PI/2)))
+ assert.ok(catchMiracle(bolt(-Math.PI/2)))
+ mark(0,170);fire(.01)
+ assert.equal(foes[0].hp,1e5-weaponDamage(525))
+ assert.equal(p.divine.stored,0)
+ mount(SEVEN)
+ for(let i=0;i<7;i++)mark(50*i,-300)
+ fire(.01)
+ assert.equal(new Set(shots.map(s=>s.targetId)).size,7)
+ miracleImpact(shots[0],foes[0],foes[0]);miracleImpact(shots[1],foes[1],foes[1])
+ assert.ok(fx.some(f=>f.miracle==='star'&&f.end))
+ mount(LONGINUS)
+ mark(0,-150);fire(.01)
+ const shaft=fx.find(f=>f.miracle==='sunshaft')
+ shaft.life-=.2;advanceMiracles(.1)
+ assert.ok(foes[0].hp<1e5)
+ mount(HARPOON)
+ mark(0,-420,10);mark(0,-610,10)
+ for(let i=0;i<14;i++)tick(.02)
+ assert.equal(foes.length,2);assert.ok(foes.every(e=>e.reeledUntil>t))
+ restore(JSON.parse(snapshot()));resume()
+ for(let i=0;i<23;i++)tick(.02)
+ assert.ok(foes.every(e=>dist(e,p)<190))
+ for(let i=0;i<10;i++)tick(.02)
+ assert.equal(foes.length,0)
+ mount(SANCTUARY)
+ mark(0,-380);fire(.01)
+ assert.ok(catchMiracle(bolt(Math.PI/2)))
+ fire(1.51)
+ assert.equal(shots.filter(s=>s.glass!=null).length,26)
+ assert.ok(!catchMiracle(bolt(0)))
+ mount(BASTION)
+ assert.ok(catchMiracle(bolt(0))&&!catchMiracle(bolt(-Math.PI/2)))
+ mark(180,0);fire(.01)
+ assert.equal(shots.length,12)
+ assert.ok(shots.some(s=>Math.cos(s.a)<0)&&shots.some(s=>Math.cos(s.a)>0))
+ mount(GEHENNA)
+ const chain=mark(320,0)
+ fire(.01);advanceMiracles(.1)
+ assert.ok(chain.burningUntil>t&&dist(chain,p)<320)
+ mount(MICHAEL)
+ mark(330,0);flyGuards(.01)
+ assert.ok(p.divine.sortie)
+ for(let i=0;i<150&&p.divine.sortie;i++)flyGuards(.02)
+ assert.ok(!p.divine.sortie&&foes[0].hp<1e5)
+ assert.ok(p.guards.every(g=>dist(p,g)<31))
+}
 `,env)
+require('./soundtrack/effects.js')
+const audio=globalThis.PilgrimFX
+const buffers=[]
+const makeNode=()=>({connect(){},start(){buffers.push(this.buffer)},gain:{set value(x){assert.ok(Number.isFinite(x))}},playbackRate:{}})
+const context={currentTime:0,state:'running',createGain:makeNode,createBufferSource:makeNode,
+ createBuffer(){return {copyToChannel(b){this.data=b}}}}
+const mixer=audio.install(context)
+const voices=new Set()
+for(let i=0;i<=25;i++){
+ const voice=audio.samples(i)
+ assert.ok(voice.every(Number.isFinite)&&voice.some(v=>v>.1))
+ context.currentTime+=3
+ mixer.play(i)
+ assert.deepEqual(buffers.at(-1).data,voice)
+ if(i>=16&&i<=24)voices.add(Buffer.from(voice.buffer).toString('base64'))
+}
+assert.equal(voices.size,9)
 console.log('Voyage smoke test passed')

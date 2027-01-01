@@ -129,7 +129,7 @@ nav button:hover,.slots button:hover{background:#493049}
 .codex{background:radial-gradient(ellipse at 50% 40%,#281934,#080817)}
 .codex h1{font-size:3.7cqw;margin:.6cqw}
 .codex p{font:1.13cqw/1.5 system-ui;margin:0 0 1cqw}
-.folios{width:93%;display:grid;grid-template-columns:repeat(3,1fr);gap:1cqw;margin-bottom:1.1cqw}
+.folios{max-height:35cqw;overflow-y:auto;scrollbar-color:#ca9851 #271e32;padding:.25cqw;width:93%;display:grid;grid-template-columns:repeat(3,1fr);gap:1cqw;margin-bottom:1.1cqw}
 .folios button{min-height:16cqw;padding:.68cqw 1.05cqw;outline-offset:-.42cqw;outline:1px solid #ab804a}
 .folios button:enabled:is(:hover,:focus-visible){outline:2px solid gold;filter:brightness(1.23)}
 .folios .seal{width:5.3cqw;height:5.3cqw}
@@ -162,8 +162,9 @@ nav button:hover,.slots button:hover{background:#493049}
 #stick b{width:39%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#fff1c5 8%,#6f4726 10%,#d2a458 16%,#704523 61%,#fde6a4 64%,#301a10 70%);pointer-events:none}
 #helm{position:absolute;bottom:var(--bottom);right:var(--edge);display:grid;grid-template-columns:repeat(2,calc(var(--key) + 13px));grid-auto-rows:var(--key);gap:7px}
 #flight button{border-radius:12px}
+#flight [data-flight=brake]{grid-column:1/-1}
 #flight [data-flight]:not([data-flight=brake]){font:26px system-ui}
-#flight button.held,#flight button[aria-pressed=true],#flight button:active{background:#f5d48c;color:#1a2137}
+#flight button.held,#flight button:active{background:#f5d48c;color:#1a2137}
 #pause{position:absolute;right:var(--edge);top:calc(50% - 55px);width:44px;height:44px}
 .touch:is([data-mode=cover],[data-mode=pause]) #fullscreen:not([hidden]){display:block;position:fixed;right:2vw;top:6px;padding:0 12px;height:40px;border-radius:8px}
 .touch section:not(.gallery){overflow-y:auto;overscroll-behavior:contain;justify-content:flex-start;padding-block:10px;font-size:max(14px,1.7cqw)}
@@ -177,6 +178,7 @@ nav button:hover,.slots button:hover{background:#493049}
 .touch :is(footer,.music,.stats,.recipes span,.folios span,.folios small,.folios em,.yardgrid span,.yardgrid em,.funds,.yard p,.arsenal p,.codex p){font-size:max(13px,1.45cqw)}
 .touch .stats{width:88%;line-height:1.45}
 .touch small,.touch .yard small{font-size:max(11px,1.25cqw);letter-spacing:.12em}
+.touch .folios{max-height:none;overflow:visible}
 .touch .yardgrid,.touch .folios{grid-template-columns:repeat(2,1fr)}
 .touch .yardgrid:not(.projects){grid-template-columns:1fr}
 .touch .yardgrid button{padding:9px}
@@ -387,6 +389,15 @@ body:not(.touch) .recipes button>div span{font:1.02cqw/1.14 Georgia}
  <g id="crest3"><use href="#brand"/><use href="#bells" transform="translate(24 31) scale(.52)"/></g>
  <g id="crest4"><use href="#brand" transform="rotate(180 50 50)"/><use href="#rocket" transform="translate(36 46) rotate(155) scale(.64)"/><use href="#rocket" transform="translate(64 46) rotate(205) scale(.64)"/><use href="#rocket" transform="translate(50 58) rotate(180) scale(.8)"/></g>
  <g id="crest5"><path d="M20 32H29V40H37V32H63V40H71V32H80V58L50 80 20 58Z" fill="url(#steel)"/><use href="#shield" transform="translate(19 23) scale(.62)"/><use href="#crown" transform="translate(15 12) scale(.7)"/></g>
+ <g id="crest6"><use href="#royalBow" transform="translate(8 7) scale(.84)"/><path d="M55 14 32 52H48L40 85 71 40H54L66 14Z" fill="#99faff"/></g>
+ <g id="crest7"><use href="#wingPair" transform="translate(0 -9)"/><path d="M22 46H78L67 67H33ZM30 69H70V77H30Z"/><circle cx="50" cy="43" r="15" fill="#338692"/><use href="#star" transform="translate(50 43) scale(1.5)"/></g>
+ <g id="crest8"><circle cx="50" cy="50" r="28" fill="#49206a" stroke="#ddacff"/><use href="#star" transform="rotate(0 50 50) translate(50 23) scale(.94)"/><use href="#star" transform="rotate(51.42857142857143 50 50) translate(50 23) scale(.94)"/><use href="#star" transform="rotate(102.85714285714286 50 50) translate(50 23) scale(.94)"/><use href="#star" transform="rotate(154.28571428571428 50 50) translate(50 23) scale(.94)"/><use href="#star" transform="rotate(205.71428571428572 50 50) translate(50 23) scale(.94)"/><use href="#star" transform="rotate(257.14285714285717 50 50) translate(50 23) scale(.94)"/><use href="#star" transform="rotate(308.57142857142856 50 50) translate(50 23) scale(.94)"/><use href="#rocket" transform="translate(50 49) scale(.78)"/></g>
+ <g id="crest9"><use href="#sunburst" transform="translate(13 13) scale(.74)"/><path d="M47 82V50H35V44H47V31L41 36 50 11 59 36 53 31V44H65V50H53V82Z" fill="#fff9db"/></g>
+ <g id="crest10"><use href="#irons" transform="translate(8 11) scale(.84)"/><path d="M49 20 29 46 45 38V75H55V38L71 46 51 20" fill="#6ae6e3"/><use href="#crown" transform="translate(16 10) scale(.68)"/></g>
+ <g id="crest11"><path transform="rotate(0 50 50)" d="M50 50Q29 29 50 16Q71 29 50 50Z" stroke="#ffd476" fill="#3b85d7"/><path transform="rotate(45 50 50)" d="M50 50Q29 29 50 16Q71 29 50 50Z" stroke="#ffd476" fill="#cf4775"/><path transform="rotate(90 50 50)" d="M50 50Q29 29 50 16Q71 29 50 50Z" stroke="#ffd476" fill="#3b85d7"/><path transform="rotate(135 50 50)" d="M50 50Q29 29 50 16Q71 29 50 50Z" stroke="#ffd476" fill="#cf4775"/><path transform="rotate(180 50 50)" d="M50 50Q29 29 50 16Q71 29 50 50Z" stroke="#ffd476" fill="#3b85d7"/><path transform="rotate(225 50 50)" d="M50 50Q29 29 50 16Q71 29 50 50Z" stroke="#ffd476" fill="#cf4775"/><path transform="rotate(270 50 50)" d="M50 50Q29 29 50 16Q71 29 50 50Z" stroke="#ffd476" fill="#3b85d7"/><path transform="rotate(315 50 50)" d="M50 50Q29 29 50 16Q71 29 50 50Z" stroke="#ffd476" fill="#cf4775"/><circle cx="50" cy="50" r="12"/><use href="#star" transform="translate(50 50)" fill="#542460"/></g>
+ <g id="crest12"><path fill="url(#steel)" d="M21 76V28H31V37H41V28H59V37H69V28H79V76Z"/><use href="#culverin" transform="translate(15 12) scale(.75)"/><use href="#crown" transform="translate(25 9) scale(.5)"/></g>
+ <g id="crest13"><use href="#brand"/><g stroke="#ffcb69" fill="none" stroke-width="5"><ellipse cx="26" cy="68" rx="10" ry="5" transform="rotate(-27 26 68)"/><ellipse cx="38" cy="62" rx="10" ry="5" transform="rotate(-27 38 62)"/><ellipse cx="50" cy="56" rx="10" ry="5" transform="rotate(-27 50 56)"/><ellipse cx="62" cy="50" rx="10" ry="5" transform="rotate(-27 62 50)"/><ellipse cx="74" cy="44" rx="10" ry="5" transform="rotate(-27 74 44)"/></g></g>
+ <g id="crest14"><use href="#wingPair"/><ellipse cx="50" cy="24" rx="15" ry="5" fill="none" stroke="#ffdc82" stroke-width="4"/><path d="M46 30H54V43H64V49H54V70L50 82 46 70V49H36V43H46Z" fill="#fff4d6"/></g>
 </defs>
 </svg>
 <main><canvas width="960" height="540"></canvas><section></section></main>
@@ -395,9 +406,9 @@ body:not(.touch) .recipes button>div span{font:1.02cqw/1.14 Georgia}
  <button id="pause" aria-label="Pause voyage">Ⅱ</button>
  <div id="helm">
   <button data-flight="left" aria-label="Turn left">↶</button><button data-flight="right" aria-label="Turn right">↷</button>
-  <button id="strafe" aria-pressed="false">Strafe</button><button data-flight="brake">Brake</button>
+  <button data-flight="brake">Brake</button>
  </div>
 </div>
 <button id="fullscreen" hidden>Fullscreen</button>
 <div id="rotate">Pilgrim’s Path<span>Turn your device sideways to play.</span></div>
-<script src="soundtrack/score.js?v=chapel"></script><script src="soundtrack/effects.js?v=ten"></script><script src="soundtrack/music.js"></script><script src="ascension.js?v=ten"></script><script src="armory.js?v=ten"></script><script src="atmosphere.js?v=ten"></script><script src="game.js?v=passages"></script></html>
+<script src="soundtrack/score.js?v=chapel"></script><script src="soundtrack/effects.js?v=miracles"></script><script src="soundtrack/music.js"></script><script src="ascension.js?v=miracles"></script><script src="armory.js?v=miracles"></script><script src="atmosphere.js?v=miracles"></script><script src="miracles.js?v=miracles"></script><script src="game.js?v=miracles"></script></html>

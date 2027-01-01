@@ -2,6 +2,7 @@
 // One Ascension occupies one slot. Both parent emitters remain at rank X
 // internally so their arcs, stat bonuses and in-flight ordnance stay intact.
 const HAND=0, HOST=1, SERAPH=2, LAKE=3, DELUGE=4, WALL=5
+const THUNDERBOLT=6,MERCY=7,SEVEN=8,LONGINUS=9,HARPOON=10,SANCTUARY=11,BASTION=12,GEHENNA=13,MICHAEL=14
 const ascensions=[
  {name:'The Hand of God',pair:[0,1],arc:'Bow + flanks',color:'#ffe598',
   text:'Solar broadsides pierce both flanks. Every third sweep splits struck hulls into crosses of light.'},
@@ -14,7 +15,25 @@ const ascensions=[
  {name:'The Deluge',pair:[2,5],arc:'Flanks + stern',color:'#ffb75b',
   text:'Rockets split into incendiary shards. Stern canisters scatter seeking missiles.'},
  {name:'The Praetorian Wall',pair:[0,3],arc:'Flanks + intercept',color:'#86ffdc',
-  text:'Two ranks of escorts fire rolling broadsides and break formation for ramming runs.'}
+  text:'Two ranks of escorts fire rolling broadsides and break formation for ramming runs.'},
+ {name:'The Thunderbolt of Heaven',pair:[6,7],arc:'Bow · 120°',color:'#63eaff',
+  text:'A piercing storm arrow forks lightning from every hull it strikes.'},
+ {name:'The Mercy Seat',pair:[6,8],arc:'Bow + storm',color:'#89ffe4',
+  text:'Block fire ahead. Each shot feeds a storm that strikes in every direction.'},
+ {name:'The Seven Thunders',pair:[6,2],arc:'Bow + flanks',color:'#cb93ff',
+  text:'Seven guided stars link their impact sites with lingering lightning.'},
+ {name:'The Spear of Longinus',pair:[7,1],arc:'Bow · 50°',color:'#fff1ae',
+  text:'A colossal spear leaves a burning beam. Triple piercing damage against captains and gatekeepers.'},
+ {name:'The Royal Harpoon',pair:[7,9],arc:'Bow + flanks',color:'#58e5cf',
+  text:'Skewer a line of ships and reel them into a crushing collision.'},
+ {name:'The Sanctuary',pair:[8,4],arc:'Dome · 360°',color:'#c798ff',
+  text:'A rose window absorbs enemy rounds, then shatters into piercing glass.'},
+ {name:'The Iron Bastion',pair:[8,0],arc:'Armored flanks',color:'#ff8750',
+  text:'Twin armored batteries catch enemy fire and return it in heavy broadsides.'},
+ {name:'The Chains of Gehenna',pair:[9,5],arc:'Flanks + stern',color:'#ff5834',
+  text:'Blazing chains pull ships into a furnace astern. Fire spreads between captives.'},
+ {name:'The Order of Saint Michael',pair:[9,3],arc:'Interception · 360°',color:'#ffd877',
+  text:'Winged knights drag ships into formation, dive together, then return to rearm.'}
 ]
 const codexKey='pilgrims-path-ascensions-v1'
 const forged=new Set()
@@ -43,7 +62,7 @@ function codex(){
    '<b>'+(seen?a.name:'Undiscovered')+'</b><small>'+parentNames(i)+'</small><span>'+
    (seen?a.text:'Forge this pair to reveal its entry.')+'</span><em>'+(seen?'♪  Hear Weapon':'✦')+'</em></button>'
  }).join('')
- overlay('codex','<small>Royal Arsenal · '+forged.size+' / 6 discovered</small><h1>Ascension Codex</h1>'+
+ overlay('codex','<small>Royal Arsenal · '+forged.size+' / '+ascensions.length+' discovered</small><h1>Ascension Codex</h1>'+
  '<p>Equip a listed pair of Synthesis weapons for a 15% chance of an Ascension card per draw. Merge them to free a slot.<br>One Ascension per voyage · No warrant required</p><div class="folios">'+rows+'</div><button>Back to Arsenal</button>',
  [...ascensions.map((_,id)=>()=>globalThis.PilgrimMusic?.fire(weapons.length+id)),()=>arsenal(returnMode)])
 }
@@ -52,6 +71,7 @@ function ascend(id){
  if(!availableAscensions().includes(id))return
  const a=ascensions[id]
  installAscension(id)
+ if(fused(3)&&id===MICHAEL)p.guards=[]
  if(fused(pinned))pinned=-1
  for(const i of a.pair)cool[i]=0
  p.synthesisUntil=0
@@ -67,13 +87,14 @@ function fusionFrame(dt){
 
 function installAscension(id){
  p.ascension=id
- p.divine={sweeps:0,wall:0,ram:0,rally:0,chargeUntil:0}
+ p.divine={wait:0,stored:0,serial:0,sweeps:0,wall:0,ram:0,rally:0,chargeUntil:0}
 }
 function ascendedSound(x=0){
  globalThis.PilgrimMusic?.fire(weapons.length+p.ascension,false,x)
 }
 function ascendedAttack(i){
  if(!fused(i))return 1
+ if(p.ascension===SANCTUARY)return 4
  // Extra salvos and reactions supply the remaining damage, depending on formation.
  return [2.65,1.75,2.55,1.9,1.65,2.15][p.ascension]
 }

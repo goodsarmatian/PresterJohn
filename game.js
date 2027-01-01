@@ -577,7 +577,6 @@ function eligible(i){return ranks[i]===maxWeaponRank&&!synthesized[i]&&systemRan
 function back(){if(returnMode==='cover')home();else paused()}
 function pairingHint(i,live){
  const partners=ascensions.filter(a=>a.pair.includes(i)).map(a=>a.pair.find(j=>j!==i))
- if(!partners.length)return 'Synthesis only · No Ascension'
  const owned=live?partners.filter(j=>ranks[j]):[]
  if(owned.length)return 'Ascension match · '+owned.map(j=>weapons[j][0]).join(' or ')
  return 'Ascension partners · '+partners.map(j=>weapons[j][0]).join(' or ')
@@ -669,10 +668,10 @@ function slots(from,mode='Load',message=''){
 function home(){
  if(!temporary)fleet=fleetRecord()
  if(!fleet.found&&archive().found.length){fleet.found=true;saveFleet()}
- overlay('cover','<small>✦ &nbsp; Prester John &nbsp; ✦</small><h1>Pilgrim’s Path</h1><p>Break the blockade of Earth.<br>Bring the living arks of the Indies home.</p><button>Begin Voyage &nbsp; ›</button><nav><button>Shipyard · '+fleet.crowns+' ♛</button><button>Load</button><button>Royal Arsenal</button></nav><footer>'+(touchMode?'Left stick to fly · Hold arrows to turn · Tap Strafe to lock heading':'WASD or drag to fly · Space to brake · P to pause')+'</footer>',[start,()=>shipyard(),()=>slots('cover'),()=>arsenal('cover')])
+ overlay('cover','<small>✦ &nbsp; Prester John &nbsp; ✦</small><h1>Pilgrim’s Path</h1><p>Break the blockade of Earth.<br>Bring the living arks of the Indies home.</p><button>Begin Voyage &nbsp; ›</button><nav><button>Shipyard · '+fleet.crowns+' ♛</button><button>Load</button><button>Royal Arsenal</button></nav><footer>'+(touchMode?'Left stick to fly · Hold arrows to turn · Hold Brake to stop':'WASD or drag to fly · Space to brake · P to pause')+'</footer>',[start,()=>shipyard(),()=>slots('cover'),()=>arsenal('cover')])
 }
 function paused(){
- overlay('pause','<small>Sancta Maria · '+(p.cycle?cycleName(p.cycle)+' · ':'')+countText(warrants,'warrant')+' · '+(p.order>=0?orders[p.order][0]+(p.order===1?' · '+countText(p.escorts.length,'escort'):''):'No standing order')+'</small><h1>Voyage Paused</h1><p>Blue chevrons lead to the gate. Gold marks a detour. Advance to escape pursuit.<br>'+(touchMode?'Tap Strafe to lock heading · Hold arrows to turn · Hold Brake to stop':'Shift to strafe · Q / E to turn · Space to brake')+'<br>Pending · '+countText(potential(),'crown')+' &nbsp; · &nbsp; Voyage '+logbook.runs+' · Log entries '+logbook.found.length+'/'+campaign.length+' · Best approach '+Math.min(100,Math.floor(logbook.best*100/finish))+'%</p><div class="stats">'+systemReport()+'</div><button>Resume</button><nav><button>Save</button><button>Load</button><button>Royal Arsenal</button><button>Title Screen</button></nav>',[resume,()=>slots('pause','Save'),()=>slots('pause'),()=>arsenal('pause'),()=>overlay('slots','<p>Leave this voyage? Unsaved progress will be lost.</p><button>Title Screen</button><button>Cancel</button>',[home,paused])])
+ overlay('pause','<small>Sancta Maria · '+(p.cycle?cycleName(p.cycle)+' · ':'')+countText(warrants,'warrant')+' · '+(p.order>=0?orders[p.order][0]+(p.order===1?' · '+countText(p.escorts.length,'escort'):''):'No standing order')+'</small><h1>Voyage Paused</h1><p>Blue chevrons lead to the gate. Gold marks a detour. Advance to escape pursuit.<br>'+(touchMode?'Left stick to steer · Hold arrows to turn · Brake to stop':'WASD to steer · Q / E to turn · Space to brake')+'<br>Pending · '+countText(potential(),'crown')+' &nbsp; · &nbsp; Voyage '+logbook.runs+' · Log entries '+logbook.found.length+'/'+campaign.length+' · Best approach '+Math.min(100,Math.floor(logbook.best*100/finish))+'%</p><div class="stats">'+systemReport()+'</div><button>Resume</button><nav><button>Save</button><button>Load</button><button>Royal Arsenal</button><button>Title Screen</button></nav>',[resume,()=>slots('pause','Save'),()=>slots('pause'),()=>arsenal('pause'),()=>overlay('slots','<p>Leave this voyage? Unsaved progress will be lost.</p><button>Title Screen</button><button>Cancel</button>',[home,paused])])
 }
 function pause(){
  if(state==='yard')home()
@@ -832,13 +831,12 @@ onkeyup=e=>keys.delete(e.key.toLowerCase())
 onblur=()=>{if(state==='play')pause()}
 // Independent pointer ownership keeps steering live while a second thumb turns.
 const touchMode=!!globalThis.matchMedia?.('(pointer: coarse), (any-pointer: coarse) and (max-width: 1100px)').matches
-let touchReset=()=>{},stickVector=null,strafeLock=false
+let touchReset=()=>{},stickVector=null
 const flightKeys=new Set()
 if(touchMode){
  const body=document.body,stick=document.querySelector('#stick'),knob=stick.firstElementChild
  const portrait=matchMedia('(orientation: portrait)')
  body.classList.add('touch')
- const lock=document.querySelector('#strafe')
  let pilot=null,bounds
  function steer(e){
   if(e.pointerId!==pilot)return
@@ -866,12 +864,10 @@ if(touchMode){
    b.owner=null;flightKeys.delete(key);b.classList.remove('held')
   }
  }
- lock.onclick=()=>{strafeLock=!strafeLock;lock.setAttribute('aria-pressed',String(strafeLock))}
  document.querySelector('#pause').onclick=()=>{if(state==='play')pause()}
  touchReset=mode=>{
   center();flightKeys.clear()
   for(const b of buttons){b.owner=null;b.classList.remove('held')}
-  if(mode==='cover'||mode==='end'){strafeLock=false;lock.setAttribute('aria-pressed','false')}
   body.dataset.mode=mode
  }
  const full=document.querySelector('#fullscreen')
@@ -1171,7 +1167,7 @@ function shoot(from,a,v,dmg,color,life,extra={}){
  if(!shot.bad){
   shot.ascended??=synthesized[shot.seek?2:shot.shard?4:0]
   if(shot.seek)shot.trail=[]
-  if(shot.pierce)effect(from,shot.ascended?31:19,gold,.14,{flash:true,ascended:shot.ascended})
+  if(shot.pierce&&shot.glass==null)effect(from,shot.ascended?31:19,gold,.14,{flash:true,ascended:shot.ascended})
  }
  shots.push(shot)
 }
@@ -1196,6 +1192,7 @@ function visibleToGuard(e){
 }
 function flyGuards(dt){
  if(!ranks[3])return
+ if(p.ascension===MICHAEL)return flyOrder(dt)
  const wing=p.guards??=[],speed=590*attackRate()
  const host=p.ascension===HOST,wall=p.ascension===WALL
  if(host&&p.charge>=8){
@@ -1507,10 +1504,11 @@ function recoil(e,dt){
  e.stun-=duration
 }
 function fire(dt){
+ if(p.ascension>=THUNDERBOLT)fireMiracle(dt)
  for(let j=0;j<3;j++)p.screen[j]-=dt
  for(const f of fx)if(f.turn!==undefined)sweepLance(f,Math.min(1,1-(f.life-dt)/f.max))
  ranks.forEach((r,i)=>{
-  if(!r||i===3)return
+  if(!r||i===3||p.ascension>=THUNDERBOLT&&fused(i))return
   if(i>=ELMO){fireArmament(i,r,dt);return}
   const divine=fused(i)?p.ascension:null,mult=ascendedAttack(i)
   const bonus=i===2&&divine!==HOST&&synthesized[2]&&p.charge>=8
@@ -1596,9 +1594,17 @@ function helm(dt){
  const brake=keys.has(' ')||flightKeys.has('brake')
  const steering=!brake&&length>(aim?6:0)
  const top=(215+(p.thrust||0))*(active('haste')?1.75:1)
+ const turn=Number(keys.has('e')||flightKeys.has('right'))-Number(keys.has('q')||flightKeys.has('left'))
+ if(turn){
+  p.bank+=turn*dt*3.25
+  if(steering){x=Math.sin(p.bank)*length;y=-Math.cos(p.bank)*length}
+ }else if(steering){
+  const diff=Math.atan2(x,-y)-p.bank
+  p.bank+=Math.atan2(Math.sin(diff),Math.cos(diff))*(1-Math.exp(-5.5*dt))
+ }
  const speed=steering?top*(aim?Math.min(1,(length-6)/60):1):0
  const dx=x*speed/(length||1)-p.vx,dy=y*speed/(length||1)-p.vy
- const accel=top/(brake?.14:steering?.32:.55)
+ const accel=top/(brake?.14:steering?.42:.78)
  const duration=Math.hypot(dx,dy)/accel
  const fraction=duration?Math.min(1,dt/duration):1
  const span=dt-Math.min(dt,duration)*.5
@@ -1616,12 +1622,6 @@ function helm(dt){
   const v=d===forward?p.vx*f.sin-p.vy*f.cos:0
   const w=side===lateral?p.vx*f.cos+p.vy*f.sin:0
   p.vx=v*f.sin+w*f.cos;p.vy=-v*f.cos+w*f.sin
- }
- const turn=Number(keys.has('e')||flightKeys.has('right'))-Number(keys.has('q')||flightKeys.has('left'))
- if(turn)p.bank+=turn*dt*3.6
- else if(!strafeLock&&!keys.has('shift')&&steering){
-  const diff=Math.atan2(x,-y)-p.bank
-  p.bank+=Math.atan2(Math.sin(diff),Math.cos(diff))*(1-Math.exp(-12*dt))
  }
  return {x:p.vx,y:p.vy}
 }
@@ -1649,7 +1649,8 @@ function tick(dt){
  if(!p.clearing&&(!boss||boss.hp>0))foes=foes.filter(e=>e===boss||e.captain!=null||e.frozenUntil>t||dist(e,p)<keepRange)
  if(t>=6&&t-dt<6)announce(briefings[0])
  pursuit(dt)
- if(ranks[IRONS])haulLines(dt)
+ if(p.ascension>=THUNDERBOLT)advanceMiracles(dt)
+ if(ranks[IRONS]&&!fused(IRONS))haulLines(dt)
  fire(dt)
  flyGuards(dt)
  for(const e of foes){
@@ -1667,7 +1668,7 @@ function tick(dt){
    Object.assign(e,world(gate()-155-60*Math.sin(movementTime*1.5),295*Math.sin(movementTime*.85)))
    bombard(e,dt,velocity)
   }
-  else if(e.hook?.damage&&e.captain==null){
+  else if((e.hook?.damage||e.reeledUntil>t)&&e.captain==null){
    e.formation=0;e.vx=e.vy=0
   }
   else if((e.formation-=dt)>0&&d>e.range+40&&d<1180){
@@ -1734,8 +1735,8 @@ function tick(dt){
   const startX=s.x,startY=s.y
   Object.assign(s,polar(s,s.a,s.v*step))
   if(s.bad){
-   if(absorbRound(s)){s.life=0;continue}
-   if(synthesized[3]){
+   if(fused(MARTYR)?catchMiracle(s):absorbRound(s)){s.life=0;continue}
+   if(synthesized[3]&&p.ascension!==MICHAEL){
     const escort=p.guards?.find(g=>g.ward&&dist(s,g)<17)
     if(escort){escort.ward=false;effect(s,22,blue);s.life=0;continue}
     const shield=p.screen.findIndex((v,i)=>v<=0&&dist(s,shieldPost(i))<17)
@@ -1757,21 +1758,24 @@ function tick(dt){
    const u=clamp(((e.x-startX)*dx+(e.y-startY)*dy)/(dx*dx+dy*dy||1),0,1)
    if(Math.hypot(e.x-startX-u*dx,e.y-startY-u*dy)>=e.r+5)continue
    const damage=empowered(s.dmg)*(s.arrow&&s.ascended&&(e.type===3||e.captain!=null)?3:1)
-   e.hp-=damage
+   // Harpoons carry the impact damage to the end of the reel.
+   if(s.divine!==HARPOON)e.hp-=damage
+   if(s.divine===THUNDERBOLT||s.divine===HARPOON)miracleImpact(s,e)
    if(s.seek){
     const impact={x:startX+u*dx,y:startY+u*dy}
+    if(s.divine===SEVEN)miracleImpact(s,e,impact)
     rocketBlast(impact,e,s.ascended,damage)
     if(s.divine===DELUGE){
      rainFire(impact)
      if(s.split!=null)guidedFan(impact,s.a,3,.52,48,DELUGE)
     }
    }
-   else effect(s,s.ascended?36:20,s.color,.23,{flash:true,ascended:s.ascended})
+   else if(s.divine!==HARPOON)effect(s,s.ascended?36:20,s.color,.23,{flash:true,ascended:s.ascended})
    if(s.pierce)s.pierce.add(e)
    else{s.life=0;break}
   }
  }
- if(synthesized[IRONS])shareChainDamage()
+ if(synthesized[IRONS]&&!fused(IRONS))shareChainDamage()
  shots=shots.filter(s=>s.life>0)
  fx=fx.filter(f=>(f.life-=dt)>0)
  foes=foes.filter(e=>{
@@ -2279,6 +2283,7 @@ function paintCanister(s,time){
  flare(polar(q,s.a+Math.PI,13),5+Math.sin(time*39)*2+u*7,trim)
 }
 function paintRound(s,time){
+ if(s.divine>=THUNDERBOLT)return paintMiracleRound(s,time)
  if(!sparseEffects||s.ascended)halo(s,s.canister?47:s.seek?33:25,s.canister||s.seek?amber:s.ascended?violet:gold,.36)
  if(s.arrow){paintArrow(s,time);return}
  if(s.canister){paintCanister(s,time);return}
@@ -2383,6 +2388,7 @@ function paintFire(f,time){
 function paintEffect(f,time){
  const u=clamp(1-f.life/f.max,0,1)
  c.save();c.globalAlpha=1-u
+ if(f.miracle){paintMiracleEffect(f,u);c.restore();return}
  if(f.flash||f.blast||f.burn||f.eruption||f.bell||f.wings!==undefined||f.beam!==undefined){
   const beam=f.beam!==undefined
   halo(f,beam?84:Math.min(350,f.r*1.65),beam?blue:f.color||gold,f.burn?.5:f.bell?.24:.65)
@@ -2552,6 +2558,13 @@ function draw(){
  sparseEffects=touchMode&&shots.length+fx.length+foes.length>100
  box(0,0,960,540,'#04091b')
  skyFields.paint()
+ if(p.ascension===LONGINUS&&!calmSky){
+  const shaft=fx.findLast(f=>f.miracle==='sunshaft')
+  if(shaft){
+   c.save();c.globalAlpha=.45*clamp(1-(shaft.max-shaft.life)/.28,0,1)
+   box(0,0,960,540,'#030115');c.restore()
+  }
+ }
  for(const [x,y,s] of stars)box(((x-p.x*s*.55)%960+960)%960,((y-p.y*s*.55)%540+540)%540,s>.94?2:1,1,s>.78?'#afc6eb':'#405176')
  const r=18+clamp(along()/finish,0,1)**2*450
  c.imageSmoothingEnabled=false
@@ -2576,12 +2589,13 @@ function draw(){
  for(const f of fx)if(!f.wake&&!f.burn)paintEffect(f,t)
  for(const s of shots)if(!s.bad&&visibleAt(s,170))paintRound(s,t)
  for(let i=0;i<ranks[3];i++)paintGuard(p.guards?.[i]||guard(i),synthesized[3],p.guards?.[i]?.ward,t)
- if(synthesized[3])for(let i=0;i<3;i++)if(p.screen[i]<=0)paintGuard(shieldPost(i),true,true,t)
+ if(synthesized[3]&&p.ascension!==MICHAEL)for(let i=0;i<3;i++)if(p.screen[i]<=0)paintGuard(shieldPost(i),true,true,t)
  for(const g of gems)if(Math.abs(p.x-g.x)<=halfViewX+10&&Math.abs(p.y-g.y)<=halfViewY+10)paintGem(g)
  paintRecall()
  for(const g of p.loot)if(Math.abs(g.x-p.x)<halfViewX+90&&Math.abs(g.y-p.y)<halfViewY+70)paintRelic(g)
  paintArmaments()
- if(p.ascension!=null)paintRegalia()
+ if(p.ascension>=THUNDERBOLT)paintMiracleShip()
+ else if(p.ascension!=null)paintRegalia()
  const engine=polar(p,p.bank+Math.PI/2,44)
  halo(engine,72,blue,.36)
  if(!calmSky){

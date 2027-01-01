@@ -44,6 +44,36 @@ globalThis.PilgrimFX=(()=>{
   [[0,2,87,87,.62,0],[0,1.72,174,173,.43,0],[0,1.15,463,461,.22,0],[.1,1.21,170,44,.8,.85,.14],[.08,.48,300,58,.49,.43]],
   [[0,.55,1440,103,.37,.29],[.07,.49,1160,81,.41,.28],[.14,.55,920,74,.46,.42],[.32,.51,151,54,.6,.79]],
   [[0,.07,1460,150,.42,.45],[.01,.23,185,47,.79,.29],[.065,.24,256,62,.54,.31],[.09,.18,690,129,.3,.12]],
+  // Thunderbolt — bowstring, ion whine, then a dry branching crack.
+  [[0,.11,170,1360,.35,.08],[.045,.23,2220,180,.62,.41],[.07,.47,195,46,.84,.42],
+   ...Array.from({length:6},(_,i)=>[.08+i*.038,.07,3500-i*220,625,.38,.82])],
+  // Mercy Seat — charged bronze over a swelling low electrical field.
+  [[0,1.25,92,92,.51,0,.08],[0,1.15,184,181,.38,0,.09],[0,.97,460,462,.2,0,.14],
+   [.12,.73,119,944,.39,.15,.09],[.19,.87,376,48,.65,.78,.04],[.2,.92,180,46,.57,0]],
+  // Seven Thunders — seven staggered detonations with a rolling tail.
+  [...Array.from({length:7},(_,i)=>[.078*i,.24,1440-i*142,80,.54,.58]),
+   ...Array.from({length:7},(_,i)=>[.056+.078*i,.37,135-i*7,36,.44,.22]),
+   [.46,.81,89,40,.53,.73,.08]],
+  // Longinus — converging overtones into a sustained, incandescent shaft.
+  [[0,.25,188,880,.31,0],[0,.23,2400,881,.25,.07],[.055,.96,315,54,.88,.21],
+   [.065,1.15,110,109,.54,0],[.08,.92,440,438,.28,0],[.08,1.04,1320,1317,.14,0],[.1,.42,2260,160,.45,.86]],
+  // Royal Harpoon — winch pawl accelerates into a heavy closing impact.
+  [[0,.21,210,38,.8,.25],[0,.38,1670,374,.48,.17],[.23,.54,112,480,.36,.42,.18],
+   ...Array.from({length:9},(_,i)=>[.25+.086*i-.003*i*i,.06,880+i*100,315,.47,.36]),
+   [.82,.36,189,38,.94,.52],[.83,.26,680,135,.38,.16]],
+  // Sanctuary — cast bell partials, then a spray of glass at the dome break.
+  [[0,2.1,261,260,.43,0],[0,1.86,521,524,.26,0],[0,1.31,685,687,.17,0],[0,1.26,1075,1074,.12,0],
+   [1.5,.49,2470,350,.47,.92],...Array.from({length:16},(_,i)=>[1.5+i*.015,.27,1400+(i*317)%1640,950+(i*317)%1640,.16,.08])],
+  // Iron Bastion — armored shutters, a double broadside and a casing.
+  [[0,.08,795,235,.48,.18],[.025,.31,211,42,.99,.39],[.04,.23,918,107,.66,.94],
+   [.104,.37,173,32,.84,.25],[.133,.28,650,110,.53,.8],[.27,.18,1420,1380,.16,.08]],
+  // Gehenna — iron dragging under a down-drafted furnace roar.
+  [[0,1.58,200,32,.78,.87,.17],[0,1.52,71,44,.59,0,.17],[.08,1.08,615,72,.4,.75,.09],
+   ...Array.from({length:5},(_,i)=>[i*.12,.21,850-i*77,360-i*51,.43,.16]),[.51,.77,156,31,.86,.61]],
+  // Saint Michael — a brass call, wing beats and a bright sword impact.
+  [[0,1.17,147,146,.5,0,.06],[0,1.1,294,293,.35,0,.055],[0,.87,441,442,.24,0,.05],
+   [0,.7,588,585,.15,0,.04],[0,.57,735,738,.085,0,.04],[.07,.44,109,870,.46,.94,.13],
+   [.56,.38,990,133,.59,.77,.13],[.73,.65,1584,1570,.17,.03],[.73,.46,240,50,.63,.36]],
   [[0,1.4,105,440,.3,0,.7],[0,1.4,832,441,.25,0,.7],[.88,1.72,110,110,.52,0,.16],[.88,1.72,165,165,.42,0,.16],[.88,1.72,220,221,.45,0,.16],[.88,1.72,330,329,.3,0,.16],[.94,1.4,880,880,.11,.03],[.92,.52,146,44,.75,.21]]
  ]
  const hostile={
@@ -125,14 +155,14 @@ globalThis.PilgrimFX=(()=>{
    const now=ctx.currentTime,enemy=typeof key==='string'
    if(ctx.state!=='running'||distance>690||now<(next.get(key)||0)||enemy&&now<enemyNext)return
    if(enemy)enemyNext=now+.115
-   next.set(key,now+(enemy?.32:key>=player.length?[.44,.29,.72,.9,.43,.084,1][key-player.length]:key===3?.22:.065))
+   next.set(key,now+(enemy?.32:key>=player.length?[.44,.29,.72,.9,.43,.084,.34,.61,.56,.63,.57,1.97,.28,.73,.8,1][key-player.length]:key===3?.22:.065))
    const id=String(key)+(high?'*':'')
    if(!cache.has(id))cache.set(id,buffer(samples(key,high),rate))
    const s=ctx.createBufferSource(),g=ctx.createGain()
    s.buffer=cache.get(id)
    // Vary mechanical transients independently of gameplay randomness.
    s.playbackRate.value=key===4||key>=player.length?1:1+.028*Math.sin(++sequence*2.4)
-   g.gain.value=enemy?.078*(1-.8*distance/690):[.36,.25,.25,.26,.31,.29,.25,.31,.27,.28,.31,.29,.32,.34,.32,.23,.54][key]
+   g.gain.value=enemy?.078*(1-.8*distance/690):[.36,.25,.25,.26,.31,.29,.25,.31,.27,.28,.31,.29,.32,.34,.32,.23,.29,.32,.26,.32,.32,.32,.24,.3,.34,.54][key]
    s.connect(g);g.connect(pan(arms,Math.max(-.8,Math.min(.8,x/580))))
    s.start()
   }

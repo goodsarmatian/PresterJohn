@@ -4,9 +4,9 @@
 
 ## At the helm
 
-On a phone or tablet, turn the screen sideways. Move with the left stick. Hold a curved arrow to rotate, tap **Strafe** to lock or unlock your heading, and hold **Brake** to stop. Tap **Ⅱ** to pause or save. Fullscreen is available from the title and pause screens in supported browsers. Rotate to portrait to pause automatically.
+On a phone or tablet, turn the screen sideways. Move with the left stick. Hold a curved arrow to turn and **Brake** to stop. Tap **Ⅱ** to pause or save. Fullscreen is available from the title and pause screens in supported browsers. Rotate to portrait to pause automatically.
 
-- WASD, arrows or drag to move. The flagship turns toward your steering input while its momentum carries it through turns. Full thrust takes 0.32 seconds. Release thrust to coast to rest in 0.55 seconds or hold Space to brake in 0.14 seconds. Hold Shift to keep the current heading while strafing, or use Q and E to rotate.
+- WASD, arrows or drag to move. The flagship turns toward your steering input while its momentum carries it through turns. Full thrust takes 0.42 seconds. Release thrust to coast to rest in 0.78 seconds or hold Space to brake in 0.14 seconds. Use Q and E to turn the helm.
 - Collect green diamonds. Choose one card with 1–4 or a click. Start with three weapon slots. The Royal Shipyard can unlock a fourth. Ship systems take no slots.
 - P or Escape pauses. Save from pause and load from pause or the title. Three manual slots use this browser’s local storage. Use the same browser profile and file location. Clearing browser data can remove saves. A window that blocks storage can still play.
 - Open Royal Arsenal → Compare animations to see all ten standard and Synthesis attacks side by side. Open Royal Arsenal before launch to select the starting weapon. During a voyage, open it from pause to pin a recipe. With a weapon at rank X, its matching system at rank III or higher and a boss warrant in hand, each level-up or redraw has a 25% chance to offer one gold Synthesis card. A qualifying pinned recipe takes priority. Picking that card spends one warrant and upgrades the weapon in its current slot. Passing keeps the warrant.
@@ -76,7 +76,7 @@ Different boosts combine. A repeat pickup refreshes its ten-second duration. Pau
 
 ## Ascended weapons
 
-Open **Royal Arsenal → Ascension Codex** to see all six pairs. Once you have a compatible pair of Synthesis weapons, every level-up and redraw has a 15% chance of offering one purple Ascended card. Accepting merges both weapons permanently for the voyage, frees one slot and spends no additional warrant. You can forge one Ascension per voyage. Discovered emblems, descriptions and weapon sounds stay available in the Codex on this browser.
+Open **Royal Arsenal → Ascension Codex** to see all fifteen pairs. Once you have a compatible pair of Synthesis weapons, every level-up and redraw has a 15% chance of offering one purple Ascended card. Accepting merges both weapons permanently for the voyage, frees one slot and spends no additional warrant. You can forge one Ascension per voyage. Discovered emblems, descriptions and weapon sounds stay available in the Codex on this browser.
 
 ## New Game +
 

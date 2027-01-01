@@ -177,9 +177,9 @@ function paintChain(a,b,high,time){
 }
 function paintArmaments(){
  const a=p.bank-Math.PI/2
- if(ranks[BOW])paintBow(p,a,p.draw||0,synthesized[BOW])
- if(ranks[MARTYR])paintWard(p,a,synthesized[MARTYR],p.wardPower||0,!p.wardDelay,t)
- if(ranks[IRONS]){
+ if(ranks[BOW]&&!fused(BOW))paintBow(p,a,p.draw||0,synthesized[BOW])
+ if(ranks[MARTYR]&&!fused(MARTYR))paintWard(p,a,synthesized[MARTYR],p.wardPower||0,!p.wardDelay,t)
+ if(ranks[IRONS]&&!fused(IRONS)){
   let prev
   for(const e of foes)if(e.hook){
    paintChain(p,e,e.hook.high,t)

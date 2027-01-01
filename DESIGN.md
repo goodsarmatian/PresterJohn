@@ -19,7 +19,7 @@ The Culverins can engage both flanks at once, with a 0.185 to 0.09 second base c
 
 ## Ascended weapons
 
-An independent 15% roll offers one Ascension per eligible draw. The pair occupies a single slot after fusion. The underlying emitters retain their rank, arcs and Synthesis mechanics. Damage depends on the formation caught in the attack.
+An independent 15% roll offers one Ascension per eligible draw. The pair occupies a single slot after fusion. Each weapon has three possible partners. The original six pairs combine two rank X emitters. The nine later pairs each use a shared firing cycle. Damage depends on the formation caught in the attack.
 
 | Ascension | Synthesis pair | Interaction |
 | --- | --- | --- |
@@ -29,6 +29,15 @@ An independent 15% roll offers one Ascension per eligible draw. The pair occupie
 | The Purgation Engine | The Great Peal + The Sea of Fire | Bell detonations ignite enemies and overlapping rings stun ordinary ships |
 | The Deluge | The Monsoon + The Sea of Fire | Splitting incendiary rockets and missile-spewing canisters |
 | The Praetorian Wall | The King’s Thunder + The Iron Procession | Two lines of mobile broadside batteries with periodic ramming runs |
+| The Thunderbolt of Heaven | Divine Judgment + Goliath’s Bane | Each piercing hit branches to as many as five nearby enemies |
+| The Mercy Seat | Divine Judgment + The Aegis | Catch fire in the forward 120° arc to charge a radial electrical storm |
+| The Seven Thunders | Divine Judgment + The Monsoon | Seven seeking stars link consecutive impacts with sustained electrical damage |
+| The Spear of Longinus | Goliath’s Bane + Spear of Dawn | A white-gold spear tears through fleets and leaves a burning shaft |
+| The Royal Harpoon | Goliath’s Bane + The Leviathan | Skewer multiple ships and haul them into a crushing impact |
+| The Sanctuary | The Aegis + The Great Peal | A rose window blocks rounds and bursts into 24–48 glass shards |
+| The Iron Bastion | The Aegis + The King’s Thunder | Intercept shots on the flanks to load both gun decks |
+| The Chains of Gehenna | The Leviathan + The Sea of Fire | Tow up to nine ships into a furnace and spread fire by contact |
+| The Order of Saint Michael | The Leviathan + The Iron Procession | Knights pull targets into a line and dive together before returning |
 
 ## Course
 
