@@ -29,7 +29,7 @@ const titleScene=(()=>{
   const found=archive().found
   const [name,story]=chronicles[i]
   const known=found.includes(i)
-  overlay('chronicles','<small>Chronicles · '+found.length+' / '+chronicles.length+' recovered</small><h1>'+(known?name:'Sealed Chronicle')+'</h1><small>'+campaign[i][0]+'</small><p>'+(known?story:'Follow the gold chevrons in this sector to recover the missing log entry.')+'</p><nav><button>‹ Previous</button> '+(i+1)+' / '+chronicles.length+' <button>Next ›</button></nav><button>Title Screen</button>',[
+  overlay('chronicles','<small>Chronicles · '+found.length+' / '+chronicles.length+' recovered</small><h1>'+(known?name:'Sealed Chronicle')+'</h1><small>'+campaign[i][0]+'</small><p>'+(known?story:'Follow the gold chevrons in this sector to recover the missing log entry.')+'</p><nav><button>‹ Previous</button> '+(i+1)+' / '+chronicles.length+' <button>Next ›</button><button>Title Screen</button></nav>',[
    ()=>chroniclesPage((i+chronicles.length-1)%chronicles.length),()=>chroniclesPage((i+1)%chronicles.length),home])
  }
  function settings(){

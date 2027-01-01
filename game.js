@@ -91,12 +91,12 @@ const originalSectors=[
  ['Siege of Earth','The Last Battery',1,22800]
 ]
 const originalFinds=[
- ['The Three Kings','The royal observatory has charted a gap in the debris. Every eleven minutes the stars behind it disappear in perfect order. The watch plots the outline of a cloaked fleet and sends its solution to the shield crews.',2],
- ['The Reef Ark','A distress call comes from a ship carrying a living sea. Its reef has survived three hull breaches. The crew show our shipwrights how they grew new bulkheads across the wounds.',3,true],
- ['The Toll at Jupiter','A Caliphate patrol offers safe passage for the price of one machine core. The quartermaster bargains them down to the casing. Their customs scanner can find a grain of metal at a thousand miles.',0],
- ['The Ironwood Ark','The ark’s exterior is black with the shells of a forest beetle from the Great Interior. The insects survived the first bombardment. The admiralty orders a section of their overlapping armor copied for the fleet.',1,true],
- ['The War for a Stone','Two machine colonies have spent nine generations fighting over the same piece of the Moon. As the rock splits, both fleets turn on the larger half. Our engineers salvage a twelve-gun loader from the smaller one.',4],
- ['The Deep Ark','The great hunters of the Western Ocean have gone silent in their tanks. Then every one turns toward Earth. The hydrophones pick up an answering call beneath the ice. The gunners borrow the array to focus their fire.',5,true]
+ ['The Three Kings','One by one the Three Kings vanished from the sky. Our shield master counted the seconds between eclipses and had the bow covered when the first shot came. The date on the King’s star chart is 1168. At supper I asked His Majesty how he knew those stars. “I used to see them over the stable roof,” he said. “Until the night we were taken.”',2],
+ ['The Reef Ark','Once we had made fast to the ark, we heard a mallet tapping through the mooring clamps. In the flooded hold the carpenters were fitting a plate over a breach while small blue fish picked at their sleeves. Our surgeon brought out a slab of limestone cut on Earth. There in the stone was one of those little fish, down to the last fine bone of the tail.',3,true],
+ ['The Toll at Jupiter','The Caliph’s customs launch came alongside with a net fine enough to gather filings from our wake. Her master wanted to know how much ballast we could lift from Earth. “By weight?” I asked. He shut the register. “How many have you room to feed?”',0],
+ ['The Ironwood Ark','A splinter of iron had gone through six decks of the ark and lodged in a tray of beetles from the Great Interior. The keeper laid a wing case under my lens. A hundred little plates slid one over another as she bent it. She gave the armorer two empty shells. The rest were promised to a forest marked in green on the surveyors’ map of Earth. On the latest photograph the ground there is white.',1,true],
+ ['The War for a Stone','Two machine colonies are cutting up the same moon. Their loaders pass stone to the furnaces and shells to the guns without missing a stroke. Our oldest pilot asked for a handful of the dust. He said it was just this color when they began to clear it from the fields of Second India. It took his village thirty years.',4],
+ ['The Deep Ark','The Deep Ark had lost her aerials. We gave her our signal lamp. Two short flashes, a pause, one long. Far below, on the dark coast of Earth, a light answered. Then another, and another, all the way up the estuary. The keeper of the great tanks asked me to read him the soundings. He wanted to know how far upriver the young fish could go.',5,true]
 ]
 // Keep saved six-gate charts in their original coordinate system.
 const campaign=[...originalSectors.slice(0,5),
@@ -109,12 +109,12 @@ const campaign=[...originalSectors.slice(0,5),
  ['Siege of Earth','The Last Battery',1,55000]
 ]
 const chronicles=[...originalFinds.slice(0,5),
- ['The Brass Astrolabe','A customs skiff drifts in the wake of the corsairs. Its pilot left a course scratched into the back of her astrolabe. Our gunners use the marks to sight along the curve of the strait.',6],
- ['The Glassmakers','The furnaces of a glassworks still burn in the wreckage. The master offers us a crate of hollow spheres. In the powder room, one breaks into a thousand perfect needles.',7],
- ['The Quiet Yard','A repair arm salutes our pennant. It has waited three centuries for a ship bearing the royal seal. The shipwrights bring its smallest apprentices aboard.',8],
- ['The Pearl Divers','The divers have strung their lamps between two wrecks. Each pearl lights the next as the current passes. Our shield crews copy the circuit before we cast off.',9],
- ['The Empty Stalls','The choir fled, leaving six great pipes tuned to the enemy guns. A single note from the lowest pipe turns an incoming shell aside. We lash it beneath the keel.',1],
- ['The Last Courier','A courier from Earth has spent her last fuel crossing the blockade. She brings a list of firing windows, timed to the second by the bells of a hundred cities.',4],
+ ['The Brass Astrolabe','We took a brass astrolabe from a wrecked customs launch. Along its rim a pilot had cut the ranges to every battery in the strait. Where two fields of fire fell just short of touching, he had scratched a little lamp. Two short cuts beneath it, a space, then a long one.',6],
+ ['The Glassmakers','The glassworks hangs among the cinders of a merchant convoy. Its last order was for hollow shot that would burst wide enough to catch a whole flight of drones. Beneath the invoice lay a much older order from the same town on Earth. Six thousand panes, all of one size, for the roofs of the orchards.',7],
+ ['The Quiet Yard','The yard took hold of our torn plating and waited. A boy from the Indies put his hand into a little brass glove. As he closed his fingers, the great iron fingers outside closed too. Two Earthmen we had rescued from a drifting tender edged toward the door. The boy opened his hand and let them try.',8],
+ ['The Pearl Divers','Between the wrecks the divers had strung a line of little white lamps. When a shot put one out, its neighbors fed it enough current to kindle again. Our shield crew stayed to learn the trick. As we cast off, the whole line gave two short flashes and a long one. A blacked-out lighter slipped through below us.',9],
+ ['The Empty Stalls','The chapel roof was gone. Starlight fell on the empty stalls. In the vestry a recorder was still running. We heard the men finish Compline and go out, one by one. Then came the sound of the guns. On the last cylinder something was singing all their parts together. The chaplain sealed it in lead.',1],
+ ['The Last Courier','A courier brought the firing tables of the French fleet. For eleven seconds in every minute the orbital guns turn inland to hold the machines at the river. The King gave orders to pass in those eleven seconds and leave the batteries standing. The courier was listed as ballast. Sewn into her coat were the baptismal names of four hundred more.',4],
  originalFinds[5]
 ]
 let sectors,finds,leg,finish
