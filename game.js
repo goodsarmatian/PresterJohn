@@ -1234,13 +1234,38 @@ function collectRelics(){
   return false
  })
 }
+// Bake the entire crystal, including its outline, once at canvas resolution.
+// Snap only the rendered center. Attraction and Recall keep subpixel positions.
+const xpCrystal=(()=>{
+ const tile=document.createElement('canvas')
+ tile.width=9;tile.height=13
+ const ink=tile.getContext('2d')
+ const palette={'#':'#001e23',w:'#d7ffed',l:'#83ffbe',g:green,m:'#00bf78',d:'#007757'}
+ const rows=[
+  '....#....',
+  '...#g#...',
+  '...#l#...',
+  '..#wlm#..',
+  '..#lmm#..',
+  '.#wlmmm#.',
+  '#ggggggg#',
+  '.#lmmmd#.',
+  '..#lmd#..',
+  '..#mmd#..',
+  '...#d#...',
+  '...#m#...',
+  '....#....'
+ ]
+ rows.forEach((row,y)=>[...row].forEach((pixel,x)=>{
+  if(pixel==='.')return
+  ink.fillStyle=palette[pixel];ink.fillRect(x,y,1,1)
+ }))
+ return tile
+})()
 function paintGem(g){
  if(!sparseEffects&&dist(g,p)<Math.min(160,p.radius))halo(g,23,green,.22)
- c.save();c.translate(g.x,g.y);c.scale(1.25,1.25)
- c.beginPath();c.moveTo(0,-8);c.lineTo(5,0);c.lineTo(0,8);c.lineTo(-5,0);c.closePath()
- c.strokeStyle='#001e23';c.lineWidth=3;c.stroke();c.fillStyle='#00bf78';c.fill()
- c.beginPath();c.moveTo(0,-8);c.lineTo(-5,0);c.lineTo(0,5);c.fillStyle='#acffcc';c.fill()
- line({x:-4,y:0},{x:4,y:0},green,2);c.restore()
+ const x=Math.round((g.x-p.x)*zoom),y=Math.round((g.y-p.y)*zoom)
+ c.drawImage(xpCrystal,p.x+(x-4)/zoom,p.y+(y-6)/zoom,9/zoom,13/zoom)
 }
 function paintRelic(g,inFlight=false){
  const [name,color,,icon]=pickupInfo(g.kind)
